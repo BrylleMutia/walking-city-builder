@@ -60,8 +60,9 @@ interface Props {
 
 type Phase = 'sealed' | 'opened' | 'reveal' | 'done';
 
-// Plain function reference for worklets to schedule back on the JS thread.
+// Plain function references for worklets to schedule back on the JS thread.
 const hapticTick = haptic.tick;
+const soundTearGrain = sound.tearGrain;
 /** The last card's flick-out (360 ms in CardStack) finishes before the grid deals in. */
 const DEAL_DELAY_MS = 380;
 /** Rare and up: the rarity word pops in (a touch past full size, then settles). */
@@ -238,6 +239,7 @@ export const PackSession = memo(function PackSession({
   // ── JS-side reactions to animation milestones ────────────────────────────
   const handleOpened = useCallback(() => {
     haptic.heavy();
+    sound.tearOpen();
     setPhase((p) => (p === 'sealed' ? 'opened' : p));
   }, []);
   const handleClosed = useCallback(() => {
@@ -293,6 +295,15 @@ export const PackSession = memo(function PackSession({
     () => Math.floor(progress.value * 12),
     (step, prev) => {
       if (prev !== null && step !== prev && tearing.value) scheduleOnRN(hapticTick);
+    },
+  );
+
+  // The rip's sound: a grain each time the tear line moves on under the finger (twice
+  // as fine as the haptic teeth), so it follows the drag's speed and direction.
+  useAnimatedReaction(
+    () => Math.floor(progress.value * 24),
+    (step, prev) => {
+      if (prev !== null && step !== prev && tearing.value) scheduleOnRN(soundTearGrain);
     },
   );
 
