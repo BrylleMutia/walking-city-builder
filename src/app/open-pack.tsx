@@ -1,15 +1,26 @@
 import { router } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/ui/AppText';
 import { IconButton, PillButton, WoodPill } from '../components/ui/kit';
 import { toast } from '../components/ui/toast';
+import { getItem } from '../data/items';
 import { getListing } from '../data/sets';
-import { PackSession } from '../screens/PackSession';
+import type { PackCard } from '../logic/openPack';
+import { PackSession, type Phase } from '../screens/PackSession';
+import { stepsForWood } from '../state/gameLogic';
 import { buyErrorMessage } from '../state/messages';
 import { useGameStore } from '../state/useGameStore';
+
+/** The rarest building or prop in the pack (cards are sorted, best last); paths aren't worth a spotlight. */
+function bestToPlace(cards: readonly PackCard[]): string | undefined {
+  for (let i = cards.length - 1; i >= 0; i--) {
+    if (getItem(cards[i].item.id)?.kind !== 'path') return cards[i].item.id;
+  }
+  return undefined;
+}
 
 /**
  * Full-screen pack opening. The pack was already paid for and its cards
@@ -32,7 +43,18 @@ export default function OpenPackScreen() {
   }, []);
 
   const listing = getListing(pending?.setId);
+  // Where the session is: closing before the summary skips the reveal, so say the cards are safe.
+  const phase = useRef<Phase>('sealed');
+  const onPhase = useCallback((p: Phase) => {
+    phase.current = p;
+  }, []);
   const close = useCallback(() => {
+    if (phase.current !== 'done') {
+      toast.success('Your cards are safe', {
+        id: 'pack-closed',
+        description: 'They’re already in your collection, ready to build.',
+      });
+    }
     if (router.canGoBack()) router.back();
     else router.replace('/');
   }, []);
@@ -65,10 +87,15 @@ export default function OpenPackScreen() {
           onDone={() => {
             // Close the pack screen (and the set page under it) first, then switch
             // tabs. Navigating straight to /city would stack a second copy of the
-            // tabs on top of this modal.
+            // tabs on top of this modal. The City selects the pack's best building
+            // or prop, so the player can place it straight away.
             if (router.canDismiss()) router.dismissAll();
-            router.navigate('/city');
+            const focus = bestToPlace(pending.cards);
+            router.navigate(focus ? { pathname: '/city', params: { focus } } : '/city');
           }}
+          news={pending.news}
+          onPhase={onPhase}
+          nextPackSteps={canAfford ? undefined : stepsForWood(listing.price - balance)}
           onOpenAnother={
             canAfford
               ? async () => {

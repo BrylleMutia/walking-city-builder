@@ -47,6 +47,8 @@ export interface PendingPack {
   cards: PackCard[];
   /** Changes with every purchase, so the opening screen can remount per pack. */
   nonce: number;
+  /** What the pack changed in its set: first-time pulls, progress, set complete. */
+  news: G.PackNews;
 }
 
 export type BuyResult = { ok: true } | { ok: false; reason: BackendReason };
@@ -89,6 +91,10 @@ interface GameStore extends G.GameData, Settings {
   notifications: Notice[];
   /** Persisted: read on this phone, not yet confirmed by the server (re-sent on connect). */
   notificationsReadPending: string[];
+  /** Persisted: the day the "daily goal reached" moment last played. */
+  goalCelebratedDay: string | null;
+  /** Persisted: the first-visit City hint is done. */
+  cityHintSeen: boolean;
 
   /** Signs in (anonymously), uploads steps walked offline, then loads the server state. */
   connect: () => Promise<void>;
@@ -141,6 +147,10 @@ interface GameStore extends G.GameData, Settings {
   pauseLive: () => void;
   /** Closes the popup and starts a new haul. */
   dismissHaul: () => void;
+  /** The "daily goal reached" moment played today. */
+  markGoalCelebrated: () => void;
+  /** The first-visit City hint was acted on or closed. */
+  markCityHintSeen: () => void;
   /** Optimistic: marks one notification read at once, then tells the server (queued while offline). */
   markNotificationRead: (id: string) => void;
 }
@@ -432,6 +442,8 @@ export const useGameStore = create<GameStore>()(
         cityTiles: {},
         notifications: [],
         notificationsReadPending: [],
+        goalCelebratedDay: null,
+        cityHintSeen: false,
 
         connect: () => {
           connecting ??= (async () => {
@@ -564,6 +576,7 @@ export const useGameStore = create<GameStore>()(
             localGen++;
             const cards = toPackCards(res.cards);
             set((cur) => {
+              const news = G.packNews(cur.collection, cards, listing.set!);
               // Mirror what the server granted, so the city updates without a reload.
               const collection = { ...cur.collection };
               for (const c of cards) {
@@ -577,7 +590,7 @@ export const useGameStore = create<GameStore>()(
                 balance: res.balance,
                 collection,
                 packsOpened: cur.packsOpened + 1,
-                pendingPack: { setId, cards, nonce: (cur.pendingPack?.nonce ?? 0) + 1 },
+                pendingPack: { setId, cards, nonce: (cur.pendingPack?.nonce ?? 0) + 1, news },
               };
             });
             return { ok: true };
@@ -716,6 +729,8 @@ export const useGameStore = create<GameStore>()(
         },
 
         dismissHaul: () => set({ haul: G.EMPTY_HAUL, showHaul: false }),
+        markGoalCelebrated: () => set((cur) => ({ goalCelebratedDay: cur.dateKey })),
+        markCityHintSeen: () => set({ cityHintSeen: true }),
 
         markNotificationRead: (id) => {
           const cur = get();
@@ -746,6 +761,8 @@ export const useGameStore = create<GameStore>()(
               cityTiles: {},
               // The server re-arms the welcome; a queued read must not mark it again.
               notificationsReadPending: [],
+              // A fresh start earns the daily-goal moment again (and keeps test runs repeatable).
+              goalCelebratedDay: null,
             }));
             await refresh();
             return true;

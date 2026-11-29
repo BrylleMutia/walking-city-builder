@@ -1,4 +1,4 @@
-import { cellsOf, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
+import { cellsOf, getItem, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
 import { DEFAULT_AVATAR, type AvatarId } from '../data/avatars';
 import type { CardSet, ItemId } from '../data/sets/types';
 
@@ -465,6 +465,65 @@ export function collectedCount(s: Pick<GameData, 'collection'>, set: Pick<CardSe
 /** Every item of the set owned: the Shop banner and set page show a "Completed" tag. */
 export function isSetComplete(s: Pick<GameData, 'collection'>, set: Pick<CardSet, 'items'>): boolean {
   return set.items.length > 0 && collectedCount(s, set) === set.items.length;
+}
+
+/**
+ * Buildings and props the player owns but hasn't put in any city yet: the
+ * City tab's badge. Paths are left out (2–4 tiles per card would pin the badge
+ * at 99+), and so are spare copies of something already standing somewhere, so
+ * the badge clears once every kind of building is in town.
+ */
+export function notInTown(s: Pick<GameData, 'collection' | 'city' | 'placedElsewhere'>): number {
+  let n = 0;
+  for (const [id, owned] of Object.entries(s.collection) as [ItemId, Owned | undefined][]) {
+    if (!owned || owned.count <= 0 || getItem(id)?.kind === 'path') continue;
+    if (placedCount(s, id) + (s.placedElsewhere[id] ?? 0) === 0) n++;
+  }
+  return n;
+}
+
+/** What a just-opened pack changed in its set, for the summary ("NEW", "9/13 +2", "Set complete!"). */
+export interface PackNews {
+  /** Items the player had no copy of before this pack. */
+  newIds: ReadonlySet<ItemId>;
+  before: number;
+  after: number;
+  total: number;
+  /** This pack finished the set. */
+  completed: boolean;
+}
+
+export function packNews(
+  collectionBefore: GameData['collection'],
+  cards: readonly { item: { id: ItemId } }[],
+  set: Pick<CardSet, 'items'>,
+): PackNews {
+  const newIds = new Set<ItemId>();
+  for (const c of cards) {
+    if ((collectionBefore[c.item.id]?.count ?? 0) <= 0) newIds.add(c.item.id);
+  }
+  const before = collectedCount({ collection: collectionBefore }, set);
+  const after = before + set.items.filter((i) => newIds.has(i.id)).length;
+  const total = set.items.length;
+  return { newIds, before, after, total, completed: total > 0 && before < total && after === total };
+}
+
+/** Today's steps reached the goal and today's celebration hasn't played yet. */
+export function goalCelebrationDue(
+  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'goal'>,
+  celebratedDay: string | null,
+): boolean {
+  return s.goal > 0 && s.stepsToday >= s.goal && celebratedDay !== s.dateKey;
+}
+
+/** Progress toward affording a pack of `price` Wood (the Home "Next pack" card). */
+export function packProgress(balance: number, price: number): { ready: boolean; pct: number; stepsToGo: number } {
+  const short = Math.max(0, price - balance);
+  return {
+    ready: short === 0,
+    pct: price > 0 ? Math.min(1, Math.max(0, balance) / price) : 1,
+    stepsToGo: stepsForWood(short),
+  };
 }
 
 export function foilsOwned(s: Pick<GameData, 'collection'>): number {

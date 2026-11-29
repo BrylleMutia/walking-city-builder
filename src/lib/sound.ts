@@ -120,6 +120,9 @@ export const sound = {
   /** The wrapper comes free: last rip, paper pop and a soft thump. */
   tearOpen: () => play('tear-open', 1),
 
+  /** A milestone outside the pack (daily goal reached): the epic chime, a little softer. */
+  celebrate: () => play('reveal-epic', 0.7),
+
   /** Frees the players (e.g. after the pack screen closes). */
   release: () => {
     for (const p of Object.values(players)) {

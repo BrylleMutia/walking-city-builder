@@ -30,7 +30,7 @@ appId: host.exp.exponent
 
 # Sealed pack: same layout for every set (see 03-buy-and-open).
 - extendedWaitUntil:
-    visible: ".*across the top edge.*"
+    visible: ".*along the top edge.*"
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: 09-${SET}-sealed

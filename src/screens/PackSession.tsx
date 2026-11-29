@@ -1,5 +1,6 @@
+import { Feather } from '@expo/vector-icons';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -15,6 +16,7 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -27,7 +29,8 @@ import {
   type StackLayout,
   type StackValues,
 } from '../components/card/CardStack';
-import { dealDurationMs } from '../components/card/summaryDeal';
+import { DEAL_CARD_MS, DEAL_STAGGER_MS, dealDurationMs } from '../components/card/summaryDeal';
+import { ChipBurst } from '../components/effects/ChipBurst';
 import { Glitter } from '../components/effects/Glitter';
 import { RevealBackdrop, RevealOverlay, type RevealFxValues } from '../components/effects/RevealFx';
 import { MAX_TILT_DEG } from '../components/effects/tilt';
@@ -35,12 +38,15 @@ import { BoosterPack } from '../components/pack/BoosterPack';
 import { flapTopY, makePackGeometry } from '../components/pack/packGeometry';
 import { RARITY_COLOR, RARITY_LABEL, rarityTier } from '../data/rarity';
 import type { CardSet } from '../data/sets/types';
-import { PillButton } from '../components/ui/kit';
+import { AppText } from '../components/ui/AppText';
+import { PillButton, formatNumber } from '../components/ui/kit';
 import { haptic } from '../lib/haptics';
 import { sound } from '../lib/sound';
 import { rarityFlags, type PackCard } from '../logic/openPack';
 import { REVEAL_FX, teaseFor, trembleAt } from '../logic/revealFx';
-import { colors, fonts } from '../theme/tokens';
+import type { PackNews } from '../state/gameLogic';
+import { fadeIn, popIn } from '../theme/motion';
+import { cardShadow, colors, fonts } from '../theme/tokens';
 
 interface Props {
   set: CardSet;
@@ -56,16 +62,25 @@ interface Props {
   onOpenAnother?: () => void;
   /** Wood cost of another pack, shown on its button. */
   anotherPrice?: number;
+  /** When another pack isn't affordable: roughly how many steps until it is. */
+  nextPackSteps?: number;
+  /** What this pack changed in its set (NEW chips, progress, set complete). */
+  news?: PackNews;
+  /** Every phase change, so the screen knows whether closing skips the reveal. */
+  onPhase?: (phase: Phase) => void;
 }
 
-type Phase = 'sealed' | 'opened' | 'reveal' | 'done';
+export type Phase = 'sealed' | 'opened' | 'reveal' | 'done';
 
 // Plain function references for worklets to schedule back on the JS thread.
 const hapticTick = haptic.tick;
 const soundTearGrain = sound.tearGrain;
 /** The last card's flick-out (360 ms in CardStack) finishes before the grid deals in. */
 const DEAL_DELAY_MS = 380;
-/** Rare and up: the rarity word pops in (a touch past full size, then settles). */
+/**
+ * Rare and up: the rarity word pops in (a touch past full size, then settles).
+ * Part of the reveal ladder, so it keeps its own, bigger pop (see theme/motion).
+ */
 const LABEL_POP = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.85 }] },
   55: { opacity: 1, transform: [{ scale: 1.06 }], easing: Easing.out(Easing.cubic) },
@@ -75,6 +90,9 @@ const LABEL_FADE = FadeIn.duration(180);
 
 /** Space kept clear at the bottom for the hint text / buttons. */
 const HUD_SPACE = 110;
+/** A sealed pack nobody has tried to tear for this long shows the swipe guide. */
+const TEAR_HINT_DELAY_MS = 5000;
+const CONFETTI = [colors.primary.DEFAULT, colors.accent.DEFAULT, colors.sky.DEFAULT, colors.butter.deep, colors.petal.deep];
 
 function useLayout(width: number, height: number, count: number) {
   return useMemo(() => {
@@ -136,10 +154,30 @@ export const PackSession = memo(function PackSession({
   onDone,
   onOpenAnother,
   anotherPrice,
+  nextPackSteps,
+  news,
+  onPhase,
 }: Props) {
   const { geo, packTop, stack } = useLayout(width, height, cards.length);
   const [phase, setPhase] = useState<Phase>('sealed');
   const [topIndex, setTopIndex] = useState(0);
+  useEffect(() => onPhase?.(phase), [phase, onPhase]);
+  /** The pack finished its set: confetti behind "Set complete!" once the deal is over. */
+  const [completeBurst, setCompleteBurst] = useState(false);
+  const completeClock = useSharedValue(0);
+  // First-time pulls get a NEW chip in the summary; a second copy in the same pack doesn't.
+  const newSlots = useMemo(() => {
+    if (!news) return [];
+    const seen = new Set<string>();
+    const out: number[] = [];
+    cards.forEach((c, i) => {
+      if (news.newIds.has(c.item.id) && !seen.has(c.item.id)) {
+        seen.add(c.item.id);
+        out.push(i);
+      }
+    });
+    return out;
+  }, [cards, news]);
 
   // ── animation state (UI thread) ──────────────────────────────────────────
   const progress = useSharedValue(0);
@@ -228,6 +266,7 @@ export const PackSession = memo(function PackSession({
   );
 
   useEffect(() => {
+    // Pack physics keep their own springs (theme/motion exception): the drop-in and reveal are the show.
     enter.value = withSpring(1, { stiffness: 120, damping: 13, mass: 0.9 });
     float.value = withRepeat(
       withTiming(1, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
@@ -271,6 +310,18 @@ export const PackSession = memo(function PackSession({
           ),
         );
         setPhase('done');
+        if (news?.completed) {
+          // The set's last missing item just landed: its own beat once the deal is over.
+          setTimeout(() => {
+            haptic.pattern([
+              { at: 0, kind: 'heavy' },
+              { at: 160, kind: 'success' },
+            ]);
+            sound.celebrate();
+            setCompleteBurst(true);
+            if (!reduceMotion) completeClock.set(withTiming(1, { duration: 1000, easing: Easing.linear }));
+          }, DEAL_DELAY_MS + (reduceMotion ? 0 : dealMs));
+        }
         persist.set(withTiming(0, { duration: 250 }));
         tease.set(0);
         trembleAmt.set(0);
@@ -278,7 +329,7 @@ export const PackSession = memo(function PackSession({
         celebrate(next);
       }
     },
-    [cards, phaseSV, summary, reduceMotion, dealMs, celebrate, persist, tease, trembleAmt],
+    [cards, phaseSV, summary, reduceMotion, dealMs, celebrate, persist, tease, trembleAmt, news, completeClock],
   );
 
   /** A soft tick per card landing in the grid; the best (last) one gets its rarity's haptic. */
@@ -442,6 +493,7 @@ export const PackSession = memo(function PackSession({
             enabled={packEnabled}
             onTakeCards={pullOut}
           />
+          {phase === 'sealed' && <TearGuide width={geo.width} y={geo.tearY} progress={progress} />}
         </View>
       </Animated.View>
 
@@ -458,18 +510,49 @@ export const PackSession = memo(function PackSession({
         flashColor={RARITY_COLOR[best].main}
       />
 
+      {phase === 'done' &&
+        newSlots.map((i) => {
+          const slot = stack.slots[i];
+          const mw = stack.cardW * stack.miniScale;
+          const mh = stack.cardW * CARD_ASPECT * stack.miniScale;
+          return (
+            <Animated.View
+              key={i}
+              pointerEvents="none"
+              entering={
+                reduceMotion
+                  ? fadeIn(DEAL_DELAY_MS)
+                  : popIn(DEAL_DELAY_MS + i * DEAL_STAGGER_MS + DEAL_CARD_MS * 0.7)
+              }
+              style={[
+                styles.newChip,
+                { left: width / 2 + slot.x + mw / 2 - 34, top: height / 2 + slot.y - mh / 2 - 10 },
+              ]}
+              testID={`new-card-${i}`}
+            >
+              <AppText weight="heavy" tone="white" className="text-[10px]">
+                NEW
+              </AppText>
+            </Animated.View>
+          );
+        })}
+
       <View style={[styles.hud, { bottom: bottomInset + 28 }]} pointerEvents="box-none">
         {phase === 'sealed' && (
-          <Text style={styles.hint}>
-            Swipe <Text style={styles.hintStrong}>across the top edge</Text> to tear it open{'\n'}
-            Press and drag the pack to tilt it
-          </Text>
+          <AppText tone="soft" className="text-sm text-center" style={styles.hintLines}>
+            <AppText weight="strong" className="text-sm">
+              Swipe along the top edge, left to right,
+            </AppText>{' '}
+            to tear it open.{'\n'}Press and drag the pack to tilt it.
+          </AppText>
         )}
         {phase === 'opened' && (
-          <Text style={styles.hint}>
-            <Text style={styles.hintStrong}>Tap the pack</Text> to take the cards out{'\n'}
-            Swipe the top edge back to reseal
-          </Text>
+          <AppText tone="soft" className="text-sm text-center" style={styles.hintLines}>
+            <AppText weight="strong" className="text-sm">
+              Tap the pack
+            </AppText>{' '}
+            to take the cards out.{'\n'}Swipe the top edge back to reseal.
+          </AppText>
         )}
         {phase === 'reveal' && (
           <>
@@ -481,10 +564,10 @@ export const PackSession = memo(function PackSession({
               {RARITY_LABEL[current.rarity].toUpperCase()}
               {current.foil ? '  ✦ FOIL' : ''}
             </Animated.Text>
-            <Text style={styles.hint}>
+            <AppText tone="soft" className="text-sm text-center" style={styles.hintLines}>
               Card {Math.min(topIndex + 1, cards.length)} of {cards.length} · drag to tilt · flick
               or tap for next
-            </Text>
+            </AppText>
           </>
         )}
         {phase === 'done' && (
@@ -493,6 +576,27 @@ export const PackSession = memo(function PackSession({
             style={styles.actions}
             entering={FadeIn.delay(reduceMotion ? 0 : DEAL_DELAY_MS + dealMs - 120).duration(200)}
           >
+            {news && (
+              <View style={styles.progress} testID="pack-set-progress">
+                {completeBurst && (
+                  <View style={styles.progressBurst} pointerEvents="none">
+                    <ChipBurst t={completeClock} width={260} height={120} palette={CONFETTI} count={22} />
+                  </View>
+                )}
+                <AppText weight="heavy" tone={news.completed ? 'accent' : 'ink'} className="text-base">
+                  {news.completed ? `${set.name} complete!` : set.name}
+                </AppText>
+                <AppText tone="soft" className="text-sm">
+                  {news.after}/{news.total} collected
+                  {news.after > news.before ? ` · +${news.after - news.before} new` : ''}
+                </AppText>
+              </View>
+            )}
+            {!onOpenAnother && nextPackSteps !== undefined && nextPackSteps > 0 && (
+              <AppText tone="soft" className="text-sm text-center" testID="pack-next-steps">
+                About {formatNumber(nextPackSteps)} more steps to your next pack
+              </AppText>
+            )}
             {onOpenAnother && (
               // Secondary on purpose: placing the pulls is the main next step, spending again is optional.
               <PillButton
@@ -512,6 +616,50 @@ export const PackSession = memo(function PackSession({
   );
 });
 
+/**
+ * A finger-sized guide that glides along the tear line, left to right, when a
+ * sealed pack sits untouched for a few seconds: the tear is a gesture with no
+ * button, so a new player needs to see where and which way. Gone as soon as a
+ * tear starts.
+ */
+function TearGuide({ width, y, progress }: { width: number; y: number; progress: SharedValue<number> }) {
+  const reduceMotion = useReducedMotion();
+  const shown = useSharedValue(0);
+  const t = useSharedValue(0);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      shown.set(withTiming(1, { duration: 300 }));
+      if (!reduceMotion) {
+        t.set(
+          withRepeat(
+            withSequence(
+              withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.cubic) }),
+              withDelay(450, withTiming(0, { duration: 0 })),
+            ),
+            -1,
+            false,
+          ),
+        );
+      }
+    }, TEAR_HINT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [shown, t, reduceMotion]);
+  const style = useAnimatedStyle(() => {
+    const travel = reduceMotion ? 0.5 : t.value;
+    // Fades in and out at the ends of each glide; hidden once the player starts tearing.
+    const ends = reduceMotion ? 1 : Math.min(1, Math.sin(Math.PI * travel) * 2.2);
+    return {
+      opacity: shown.value * ends * (progress.value > 0.02 ? 0 : 1),
+      transform: [{ translateX: 8 + travel * (width - 60) }, { translateY: y - 22 }],
+    };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[styles.tearGuide, style]} testID="tear-guide">
+      <Feather name="arrow-right" size={20} color={colors.accent.DEFAULT} />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   packBack: {
     position: 'absolute',
@@ -528,16 +676,38 @@ const styles = StyleSheet.create({
     minHeight: 64,
     justifyContent: 'flex-end',
   },
-  hint: {
-    color: colors.muted,
-    fontFamily: fonts.body,
-    fontSize: 14,
+  hintLines: {
     lineHeight: 21,
-    textAlign: 'center',
   },
-  hintStrong: {
-    color: colors.ink.DEFAULT,
-    fontFamily: fonts.strong,
+  newChip: {
+    position: 'absolute',
+    backgroundColor: colors.accent.DEFAULT,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 2,
+    borderColor: colors.card,
+  },
+  progress: {
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  progressBurst: {
+    position: 'absolute',
+    top: -40,
+    width: 260,
+    height: 120,
+    alignSelf: 'center',
+  },
+  tearGuide: {
+    position: 'absolute',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...cardShadow,
   },
   rarity: {
     fontFamily: fonts.heavy,

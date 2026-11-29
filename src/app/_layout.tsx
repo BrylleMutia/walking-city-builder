@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { GoalReachedModal } from '../components/home/GoalReachedModal';
 import { Toaster } from '../components/ui/Toaster';
 import { WoodHaulModal } from '../components/wood/WoodHaulModal';
 import { useGameStore } from '../state/useGameStore';
@@ -101,6 +102,8 @@ export default function RootLayout() {
       </Stack>
       {/* "Your walk paid off": raised by an app open (useCloudSync → connect). */}
       {onboarded && <WoodHaulModal />}
+      {/* "Daily goal reached!": once per day, after the Wood popup if both are due. */}
+      {onboarded && <GoalReachedModal />}
       {/* Global toasts, above every screen of the stack. */}
       <Toaster />
     </GestureHandlerRootView>

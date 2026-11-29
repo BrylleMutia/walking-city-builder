@@ -38,6 +38,10 @@ import {
   streak,
   uniqueOwned,
   walkGraph,
+  goalCelebrationDue,
+  notInTown,
+  packNews,
+  packProgress,
 } from './gameLogic';
 
 type TestId =
@@ -513,5 +517,53 @@ describe('several cities (shared pool)', () => {
 
   it('counts the lots a city covers', () => {
     expect(lotsCovered([{ itemId: 'grand-theater', x: 0, y: 0 }, { itemId: 'lamp-post', x: 5, y: 5 }])).toBe(7);
+  });
+});
+
+describe('loop feedback (badge, pack summary, goal, next pack)', () => {
+  it('badges buildings and props that stand in no city, never paths or spare copies', () => {
+    const owned = addCards(initialData(), [
+      card('cobblestone-street'),
+      card('lamp-post'),
+      card('bakery'),
+      card('bakery'),
+      card('flower-kiosk'),
+    ]);
+    expect(notInTown(owned)).toBe(3); // lamp, bakery, kiosk; the street is a path
+    const bakeryBuilt = placeItem(owned, 'bakery', 0, 0)!;
+    expect(notInTown(bakeryBuilt)).toBe(2); // the spare bakery doesn't count
+    const kioskElsewhere = { ...bakeryBuilt, placedElsewhere: { 'flower-kiosk': 1 } };
+    expect(notInTown(kioskElsewhere)).toBe(1);
+  });
+
+  it('marks first-time pulls and counts set progress, once per item', () => {
+    const set = { items: [{ id: 'bakery' }, { id: 'lamp-post' }, { id: 'bookshop' }] } as never;
+    const before = addCards(initialData(), [card('bakery')]).collection;
+    const news = packNews(before, [card('bakery'), card('lamp-post'), card('lamp-post'), card('corner-cafe')], set);
+    expect([...news.newIds].sort()).toEqual(['corner-cafe', 'lamp-post']);
+    expect([news.before, news.after, news.total, news.completed]).toEqual([1, 2, 3, false]);
+    const done = packNews(addCards(initialData(), [card('bakery'), card('lamp-post')]).collection, [card('bookshop')], set);
+    expect(done.completed).toBe(true);
+    // A set that was already complete isn't "completed" again.
+    const again = packNews(
+      addCards(initialData(), [card('bakery'), card('lamp-post'), card('bookshop')]).collection,
+      [card('bookshop')],
+      set,
+    );
+    expect(again.completed).toBe(false);
+  });
+
+  it('celebrates the daily goal once per day', () => {
+    const s = { dateKey: '2026-11-29', stepsToday: 8000, goal: 8000 };
+    expect(goalCelebrationDue(s, null)).toBe(true);
+    expect(goalCelebrationDue(s, '2026-11-28')).toBe(true);
+    expect(goalCelebrationDue(s, '2026-11-29')).toBe(false);
+    expect(goalCelebrationDue({ ...s, stepsToday: 7999 }, null)).toBe(false);
+    expect(goalCelebrationDue({ ...s, goal: 0 }, null)).toBe(false);
+  });
+
+  it('tracks progress toward the next pack', () => {
+    expect(packProgress(150, 300)).toEqual({ ready: false, pct: 0.5, stepsToGo: 1500 });
+    expect(packProgress(450, 300)).toEqual({ ready: true, pct: 1, stepsToGo: 0 });
   });
 });

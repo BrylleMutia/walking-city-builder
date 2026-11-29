@@ -21,9 +21,12 @@ appId: host.exp.exponent
 - tapOn:
     id: add-5000
     retryTapIfNoChange: false
+# Today's steps pass the daily goal around here: its celebration covers the screen.
+- runFlow: shared/close-goal-reached.yaml
 - tapOn:
     id: add-5000
     retryTapIfNoChange: false
+- runFlow: shared/close-goal-reached.yaml
 - tapOn:
     id: tab-index
 - extendedWaitUntil:

@@ -5,11 +5,16 @@ appId: host.exp.exponent
 - assertVisible: "0 of 256 lots built"
 - takeScreenshot: 04-city-inventory
 
-# Pick the first building in the inventory (pack contents are random).
-- tapOn:
-    id: "inventory-.*"
-    index: 0
-    retryTapIfNoChange: false
+# "Go to my city" (03) arrives with the pack's best building already selected.
+# Otherwise pick the first item in the inventory (pack contents are random).
+- runFlow:
+    when:
+      notVisible: "Tap (an empty square|the lawn) to build.*"
+    commands:
+      - tapOn:
+          id: "inventory-.*"
+          index: 0
+          retryTapIfNoChange: false
 # Big buildings add what they need ("needs 3×2") to the hint.
 - assertVisible: "Tap (an empty square|the lawn) to build.*"
 
