@@ -27,6 +27,7 @@ import type { ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
 import { depthOrder } from '../../logic/depthOrder';
 import { GRID_SIZE, occupancy, pathMask, type Placed } from '../../state/gameLogic';
+import { SPRING } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { project, shade, type Shape } from '../items/iso';
 import { ItemArt } from '../items/ItemArt';
@@ -41,6 +42,8 @@ const MIN_ZOOM = 0.7;
 // The whole lawn fits the view at zoom 1, so a bigger grid draws smaller tiles:
 // 3.5 ≈ 2.6 × 16/12 keeps the biggest building as large as on the old 12×12 lawn.
 const MAX_ZOOM = 3.5;
+// Camera and view springs stay stiffness-based: they carry the fling velocity
+// and are already calm (damping ratio ~0.86-0.9). Everything else is theme/motion.
 const CAMERA_SPRING = { stiffness: 220, damping: 24, mass: 0.8 } as const;
 const VIEW_SPRING = { stiffness: 150, damping: 20, mass: 0.9 } as const;
 
@@ -201,7 +204,7 @@ const Building = memo(function Building({
   const index = y * GRID_SIZE + x;
   const grow = useSharedValue(0);
   useEffect(() => {
-    grow.set(withSpring(1, { stiffness: 260, damping: 11, mass: 0.7 }));
+    grow.set(withSpring(1, SPRING.pop));
   }, [grow]);
   const transform = useDerivedValue(() => [
     { scaleX: 0.6 + 0.4 * grow.value },
@@ -259,9 +262,9 @@ const Token = memo(function Token({
   // Pops around the middle of its footprint.
   const [cx, cy] = toTop((x + w / 2) * TILE, (y + d / 2) * TILE);
   const index = y * GRID_SIZE + x;
-  const pop = useSharedValue(0.75);
+  const pop = useSharedValue(0.9);
   useEffect(() => {
-    pop.set(withSpring(1, { stiffness: 320, damping: 12, mass: 0.6 }));
+    pop.set(withSpring(1, SPRING.pop));
   }, [pop]);
   const transform = useDerivedValue(() => [
     { translateX: cx },
@@ -492,7 +495,7 @@ export const CityMap = memo(
           hoverState.set(1);
           dragX.set(lx);
           dragY.set(ly);
-          lift.set(withSpring(1, { stiffness: 380, damping: 18 }));
+          lift.set(withSpring(1, SPRING.settle));
           scheduleOnRN(beginDrag, anchor);
         } else {
           // Long press on bare lawn: behave like a normal camera drag.
@@ -534,7 +537,7 @@ export const CityMap = memo(
         const ok = !e.canceled && (hoverState.value === 1 || hoverState.value === 2);
         const to = ok ? hoverY.value * GRID_SIZE + hoverX.value : -1;
         dragFrom.set(-1);
-        lift.set(withSpring(0, { stiffness: 380, damping: 22 }));
+        lift.set(withSpring(0, SPRING.settle));
         scheduleOnRN(endDrag, from, to);
       },
     });

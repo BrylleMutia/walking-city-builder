@@ -14,7 +14,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptic } from '../../lib/haptics';
-import { colors, softShadow } from '../../theme/tokens';
+import { SPRING } from '../../theme/motion';
+import { cardShadow, colors } from '../../theme/tokens';
 import { AnimatedCounter } from './AnimatedCounter';
 import { Tap } from './Tap';
 
@@ -82,7 +83,7 @@ export function NotificationBell({
   useEffect(() => {
     const before = prev.current;
     prev.current = n;
-    badge.set(withSpring(n > 0 ? 1 : 0, n > 0 ? { stiffness: 380, damping: 14 } : { stiffness: 420, damping: 30 }));
+    badge.set(withSpring(n > 0 ? 1 : 0, n > 0 ? SPRING.pop : SPRING.settle));
     if (n <= before) return;
 
     const now = Date.now();
@@ -94,10 +95,11 @@ export function NotificationBell({
     swing.set(
       withSequence(
         withTiming(amp, { duration: 70 }),
+        // The bell *rings*: this wobble is the message, so it keeps its own loose spring (theme/motion exception).
         withSpring(0, { stiffness: 260, damping: 4.5, mass: 0.5, velocity: -amp * 40 }),
       ),
     );
-    pulse.set(withSequence(withTiming(1.25, { duration: 90 }), withSpring(1, { stiffness: 300, damping: 9 })));
+    pulse.set(withSequence(withTiming(1.12, { duration: 90 }), withSpring(1, SPRING.pop)));
     if (s.level >= 2) haptic.medium();
     else haptic.light();
   }, [n, badge, swing, pulse]);
@@ -138,7 +140,7 @@ export function NotificationBell({
       testID={testID}
       accessibilityLabel={accessibilityLabel ?? (n > 0 ? `Notifications, ${n} unread` : 'Notifications')}
       className="bg-card rounded-full items-center justify-center"
-      surfaceStyle={[softShadow, { width: size, height: size }]}
+      surfaceStyle={[cardShadow, { width: size, height: size }]}
     >
       {/* The pivot sits a little above the glyph so it swings like a hanging bell. */}
       <Animated.View style={[{ paddingTop: size * 0.06 }, bellStyle]}>

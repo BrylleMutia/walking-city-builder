@@ -1,6 +1,6 @@
 import { RARITY_ORDER } from '../rarity';
 import { getItem, setOf } from '../items';
-import { PLAYABLE_SETS, SET_LISTINGS, setCountLabel, setSummary } from '.';
+import { PLAYABLE_SETS, SET_LISTINGS, bannerSubtitle, featuredListings, listingDiscount, setCountLabel } from '.';
 
 describe('playable sets', () => {
   it('all three sets can be opened, in Shop order', () => {
@@ -33,8 +33,32 @@ describe('playable sets', () => {
     }
   });
 
-  it('sums up a set for the Shop from its own items', () => {
-    expect(setSummary(PLAYABLE_SETS[0])).toBe('8 buildings · 3 paths · 2% legendary');
+  it('puts every live set in the featured carousel, in Shop order, each with its own title', () => {
+    const slides = featuredListings();
+    expect(slides.map((l) => l.id)).toEqual(['cozy-downtown', 'neon-harbor', 'blossom-gardens']);
+    expect(new Set(slides.map((l) => l.shopTitle)).size).toBe(slides.length);
+    expect(featuredListings([...SET_LISTINGS, { ...SET_LISTINGS[0], id: 'next', set: undefined }])).toHaveLength(3);
+    expect(featuredListings([{ ...SET_LISTINGS[1], shopBanner: undefined }])).toEqual([]);
+  });
+
+  it('writes each slide subtitle from the set, calling out the cheapest one', () => {
+    expect(bannerSubtitle(SET_LISTINGS[0])).toBe('Cozy Downtown · cheapest packs, 13 to collect');
+    expect(bannerSubtitle(SET_LISTINGS[1])).toBe('Neon Harbor · 13 to collect');
+    // A tie for the lowest price isn't "cheapest".
+    const tied = SET_LISTINGS.map((l) => ({ ...l, price: 500 }));
+    expect(bannerSubtitle(tied[0], tied)).toBe('Cozy Downtown · 13 to collect');
+  });
+
+  it('shows the cheaper starter set as a discount against the regular pack price', () => {
+    const [cozy, neon, blossom] = SET_LISTINGS;
+    expect(listingDiscount(cozy)).toEqual({ percent: 40, regular: 500 });
+    expect(listingDiscount(neon)).toBeNull();
+    expect(listingDiscount(blossom)).toBeNull();
+    // Same price everywhere: no deal to show.
+    const flat = SET_LISTINGS.map((l) => ({ ...l, price: 500 }));
+    expect(listingDiscount(flat[0], flat)).toBeNull();
+    // A set that isn't out yet has no price to discount.
+    expect(listingDiscount({ ...cozy, set: undefined })).toBeNull();
   });
 
   it('counts sets that are out vs coming soon', () => {
@@ -44,9 +68,9 @@ describe('playable sets', () => {
 
   it('matches the Wood prices on the server', () => {
     expect(SET_LISTINGS.map((l) => [l.id, l.price])).toEqual([
-      ['cozy-downtown', 200],
-      ['neon-harbor', 300],
-      ['blossom-gardens', 300],
+      ['cozy-downtown', 300],
+      ['neon-harbor', 500],
+      ['blossom-gardens', 500],
     ]);
   });
 });

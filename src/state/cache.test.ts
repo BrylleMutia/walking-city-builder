@@ -22,6 +22,8 @@ describe('sanitizeCache', () => {
         cityTiles: {},
         notifications: [],
         notificationsReadPending: [],
+        goalCelebratedDay: null,
+        cityHintSeen: false,
       });
     }
   });
@@ -66,6 +68,8 @@ describe('sanitizeCache', () => {
         },
       ],
       notificationsReadPending: ['00000000-0000-4000-8000-000000000001'],
+      goalCelebratedDay: '2026-11-15',
+      cityHintSeen: true,
     };
     expect(sanitizeCache(good, TODAY)).toEqual(good);
   });
@@ -280,6 +284,13 @@ describe('migrateCache', () => {
   it('turns sound on for a v6 cache and keeps a saved choice', () => {
     expect(migrateCache({ ...initialData(TODAY) }, 6, TODAY).soundOn).toBe(true);
     expect(migrateCache({ ...initialData(TODAY), soundOn: false }, CACHE_VERSION, TODAY).soundOn).toBe(false);
+  });
+
+  it('adds the v8 loop-feedback fields: no hint for someone who has already built', () => {
+    const v7 = { ...initialData(TODAY), city: [{ itemId: 'lamp-post', x: 1, y: 1 }] };
+    expect(migrateCache(v7, 7, TODAY)).toMatchObject({ goalCelebratedDay: null, cityHintSeen: true });
+    expect(migrateCache({ ...initialData(TODAY) }, 7, TODAY).cityHintSeen).toBe(false);
+    expect(sanitizeCache({ goalCelebratedDay: 'yesterday' }, TODAY).goalCelebratedDay).toBeNull();
   });
 
   it('round-trips through toCache', () => {

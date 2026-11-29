@@ -93,7 +93,7 @@ export default function OnboardingIntro() {
           pointerEvents={onLast ? 'none' : 'auto'}
         >
           <Tap onPress={next} haptics="tick" hitSlop={14} testID="onboarding-skip" accessibilityLabel="Skip intro">
-            <AppText weight="strong" tone="muted" className="text-xs" style={{ letterSpacing: 1.2 }}>
+            <AppText weight="strong" tone="soft" className="text-xs" style={{ letterSpacing: 1.2 }}>
               SKIP
             </AppText>
           </Tap>
@@ -110,7 +110,7 @@ export default function OnboardingIntro() {
 
       {/* Returning players (new phone, reinstall) skip setup and load their city. */}
       <View className="absolute left-0 right-0 flex-row justify-center" style={{ bottom: insets.bottom + 20 }}>
-        <AppText tone="muted" className="text-sm">
+        <AppText tone="soft" className="text-sm">
           Already have an account?{' '}
         </AppText>
         <Tap onPress={() => router.push('/account/sign-in')} haptics="tick" hitSlop={12} testID="onboarding-sign-in">

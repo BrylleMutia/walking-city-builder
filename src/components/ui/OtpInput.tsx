@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptic } from '../../lib/haptics';
+import { SPRING } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
 import { AppText } from './AppText';
 import { Tap } from './Tap';
@@ -27,8 +28,6 @@ type Charset = 'numbers' | 'letters' | 'both';
 
 const SIZES = { sm: 40, md: 48, lg: 56 } as const;
 const ALLOWED: Record<Charset, RegExp> = { numbers: /[0-9]/, letters: /[a-zA-Z]/, both: /[a-zA-Z0-9]/ };
-const ROLL = { stiffness: 420, damping: 22, mass: 0.6 } as const;
-const CARET = { stiffness: 520, damping: 34, mass: 0.6 } as const;
 
 export interface OtpInputProps {
   /** Number of slots. */
@@ -142,7 +141,7 @@ export function OtpInput({
   const caretX = useSharedValue(active * (w + gap));
   const blink = useSharedValue(1);
   useEffect(() => {
-    caretX.set(withSpring(active * (w + gap), CARET));
+    caretX.set(withSpring(active * (w + gap), SPRING.settle));
     blink.set(1);
     blink.set(
       withDelay(400, withRepeat(withTiming(0, { duration: 480, easing: Easing.inOut(Easing.quad) }), -1, true)),
@@ -162,6 +161,7 @@ export function OtpInput({
           withTiming(10, { duration: 70 }),
           withTiming(-7, { duration: 60 }),
           withTiming(5, { duration: 55 }),
+          // Error shake: the wobble says "wrong code" (theme/motion exception).
           withSpring(0, { stiffness: 400, damping: 12 }),
         ),
       );
@@ -253,7 +253,7 @@ function Slot({
   // Character rolls up into place from below.
   const roll = useSharedValue(char ? 1 : 0);
   useEffect(() => {
-    roll.set(char ? withSpring(1, ROLL) : withTiming(0, { duration: 90 }));
+    roll.set(char ? withSpring(1, SPRING.pop) : withTiming(0, { duration: 90 }));
   }, [char, roll]);
   const charStyle = useAnimatedStyle(() => ({
     opacity: roll.value,

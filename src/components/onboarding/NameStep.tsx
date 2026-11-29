@@ -26,7 +26,9 @@ export function NameStep({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
   // A fresh player starts with an empty field (the default name as the hint).
   const [text, setText] = useState(() => (mode === 'edit' || current !== DEFAULT_NAME ? current : ''));
   const [focused, setFocused] = useState(false);
-  const name = cleanDisplayName(text);
+  // During onboarding an empty field means "keep the name shown as the hint",
+  // so Continue never sits disabled with no reason given.
+  const name = cleanDisplayName(text) ?? (mode === 'onboarding' && text.trim() === '' ? DEFAULT_NAME : null);
 
   const focus = useSharedValue(0);
   useEffect(() => {
@@ -79,7 +81,7 @@ export function NameStep({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
           onBlur={() => setFocused(false)}
           style={{ flex: 1, marginLeft: 10, fontFamily: fonts.semi, fontSize: 16, color: colors.ink.DEFAULT }}
         />
-        <AppText tone="muted" className="text-xs">
+        <AppText tone="soft" className="text-xs">
           {[...text].length}/{NAME_MAX}
         </AppText>
       </Animated.View>
@@ -90,7 +92,7 @@ export function NameStep({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
           <Avatar size={44} variant={avatar} />
         </View>
         <View className="ml-3 flex-1">
-          <AppText tone="muted" className="text-xs">
+          <AppText tone="soft" className="text-xs">
             Let’s do this!
           </AppText>
           <AppText weight="heavy" className="text-lg" numberOfLines={1} testID="name-preview">

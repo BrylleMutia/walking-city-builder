@@ -1,6 +1,6 @@
 # Every set in the Shop can be bought and opened. 03-buy-and-open already
 # opened a Cozy Downtown pack; this one opens Neon Harbor and Blossom Gardens
-# (300 Wood each) and checks each set's collection on Profile got cards.
+# (500 Wood each) and checks each set's collection on Profile got cards.
 appId: host.exp.exponent
 ---
 - tapOn:
@@ -8,7 +8,7 @@ appId: host.exp.exponent
 - assertVisible: "3 sets"
 - takeScreenshot: 09-shop
 
-# Top up: 2 x 5,000 test steps roll ~1,000 Wood on the server.
+# Top up: 3 x 5,000 test steps roll ~1,500 Wood on the server (two packs need 1,000).
 - tapOn:
     id: tab-profile
 - scrollUntilVisible:
@@ -21,13 +21,19 @@ appId: host.exp.exponent
 - tapOn:
     id: add-5000
     retryTapIfNoChange: false
+# Today's steps pass the daily goal around here: its celebration covers the screen.
+- runFlow: shared/close-goal-reached.yaml
+- tapOn:
+    id: add-5000
+    retryTapIfNoChange: false
+- runFlow: shared/close-goal-reached.yaml
 - tapOn:
     id: tab-index
 - extendedWaitUntil:
     visible:
       id: wood-balance
-      # 600+ (possibly with a thousands separator)
-      text: "([6-9][0-9][0-9]|[0-9],?[0-9][0-9][0-9])"
+      # 1,000+ (possibly with a thousands separator)
+      text: "[1-9],?[0-9][0-9][0-9]"
     timeout: 15000
 
 - runFlow:

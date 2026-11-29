@@ -2,7 +2,6 @@ import { Feather } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import Animated, {
-  ZoomIn,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
@@ -10,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { SPRING, popIn } from '../../theme/motion';
 import { cardShadow, colors, fonts } from '../../theme/tokens';
 import { AppText } from './AppText';
 import { Tap } from './Tap';
@@ -25,7 +25,6 @@ const LEVEL_COLOR: Record<Strength, string> = {
   3: colors.sky.DEFAULT,
   4: colors.primary.DEFAULT,
 };
-const SPRING = { stiffness: 320, damping: 24 } as const;
 
 export interface PasswordInputProps
   extends Omit<
@@ -71,7 +70,7 @@ export function PasswordInput({
     focus.set(withTiming(focused ? 1 : 0, { duration: 160 }));
   }, [focused, focus]);
   useEffect(() => {
-    meter.set(withSpring(strength && text.length > 0 ? 1 : 0, SPRING));
+    meter.set(withSpring(strength && text.length > 0 ? 1 : 0, SPRING.settle));
   }, [strength, text.length, meter]);
 
   const fieldStyle = useAnimatedStyle(() => ({
@@ -133,7 +132,7 @@ export function PasswordInput({
           className="w-11 h-11 rounded-full items-center justify-center"
         >
           {/* Keyed by state so each flip pops the new icon in. */}
-          <Animated.View key={visible ? 'on' : 'off'} entering={ZoomIn.springify().damping(13).stiffness(300)}>
+          <Animated.View key={visible ? 'on' : 'off'} entering={popIn()}>
             <Feather name={visible ? 'eye' : 'eye-off'} size={19} color={visible ? colors.primary.dark : colors.ink.soft} />
           </Animated.View>
         </Tap>
@@ -160,7 +159,7 @@ export function PasswordInput({
 function Segment({ filled, color }: { filled: boolean; color: string }) {
   const fill = useSharedValue(filled ? 1 : 0);
   useEffect(() => {
-    fill.set(withSpring(filled ? 1 : 0, SPRING));
+    fill.set(withSpring(filled ? 1 : 0, SPRING.settle));
   }, [filled, fill]);
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }], transformOrigin: 'left' }));
   return (

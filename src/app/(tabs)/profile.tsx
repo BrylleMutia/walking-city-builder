@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { Canvas } from '@shopify/react-native-skia';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
-import { Alert, Switch, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, Switch, View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { ItemArt } from '../../components/items/ItemArt';
@@ -13,6 +13,7 @@ import { Card, SectionHeader, formatNumber, type FeatherName } from '../../compo
 import { Screen } from '../../components/ui/Screen';
 import { Tap } from '../../components/ui/Tap';
 import { toast } from '../../components/ui/toast';
+import { LINKS } from '../../data/links';
 import { RARITY_COLOR } from '../../data/rarity';
 import { PLAYABLE_SETS } from '../../data/sets';
 import { foilsOwned, streak, uniqueOwned } from '../../state/gameLogic';
@@ -27,6 +28,9 @@ const CLOUD_LABEL = {
 } as const;
 const GRID_COLUMNS = 5;
 const GRID_GAP = 8;
+
+/** Same increment as the onboarding goal screen, so the goal moves the same way in both places. */
+const GOAL_STEP = 500;
 
 /** 1 level per 10,000 lifetime steps. */
 const levelOf = (steps: number) => Math.floor(steps / 10000) + 1;
@@ -113,7 +117,7 @@ export default function ProfileScreen() {
             </AppText>
             <Feather name="edit-2" size={13} color={colors.muted} style={{ marginLeft: 6 }} />
           </Tap>
-          <AppText tone="muted" className="text-xs">
+          <AppText tone="soft" className="text-xs">
             Level {level} · {formatNumber(10000 - (s.lifetimeSteps % 10000))} steps to next
           </AppText>
           <View className="h-2 rounded-full bg-line mt-2 overflow-hidden">
@@ -140,7 +144,7 @@ export default function ProfileScreen() {
             <AppText weight="strong" className="text-sm">
               {set.name}
             </AppText>
-            <AppText tone="muted" className="text-xs" testID={`collection-count-${set.id}`}>
+            <AppText tone="soft" className="text-xs" testID={`collection-count-${set.id}`}>
               {set.items.filter((i) => (s.collection[i.id]?.count ?? 0) > 0).length}/{set.items.length}
             </AppText>
           </View>
@@ -180,8 +184,8 @@ export default function ProfileScreen() {
         <Row icon="target" label="Daily goal">
           <Stepper
             value={formatNumber(s.goal)}
-            onMinus={() => s.setGoal(s.goal - 1000)}
-            onPlus={() => s.setGoal(s.goal + 1000)}
+            onMinus={() => s.setGoal(s.goal - GOAL_STEP)}
+            onPlus={() => s.setGoal(s.goal + GOAL_STEP)}
           />
         </Row>
         <Row icon="smartphone" label="Haptic feedback">
@@ -217,7 +221,7 @@ export default function ProfileScreen() {
               </>
             ) : (
               <>
-                <AppText weight="semi" tone="muted" className="text-xs mr-1.5">
+                <AppText weight="semi" tone="soft" className="text-xs mr-1.5">
                   Guest ·
                 </AppText>
                 <AppText weight="strong" tone="primary" className="text-xs">
@@ -227,27 +231,60 @@ export default function ProfileScreen() {
             )}
           </Tap>
         </Row>
-        <Row icon="cloud" label="Cloud save">
-          <AppText weight="semi" tone={s.cloud === 'online' ? 'primary' : 'muted'} className="text-sm" testID="cloud-status">
+        <Row icon="cloud" label="Sync">
+          <AppText weight="semi" tone={s.cloud === 'online' ? 'primary' : 'soft'} className="text-sm" testID="cloud-status">
             {CLOUD_LABEL[s.cloud]}
             {s.pendingCount > 0
               ? ` · ${s.pendingCount} change${s.pendingCount === 1 ? '' : 's'} to sync`
               : ''}
           </AppText>
         </Row>
-        <Row icon="activity" label="Step sensor" last>
-          <AppText weight="semi" tone={s.sensor === 'live' ? 'primary' : 'muted'} className="text-sm">
+        <Row icon="activity" label="Step sensor" last={!LINKS.feedback && !LINKS.privacy}>
+          <AppText weight="semi" tone={s.sensor === 'live' ? 'primary' : 'soft'} className="text-sm">
             {s.sensor === 'live'
               ? 'Connected'
               : s.sensor === 'checking'
                 ? 'Checking…'
                 : s.sensor === 'denied'
-                  ? 'Off in Settings'
+                  ? 'Off in phone settings'
                   : 'Not available'}
           </AppText>
         </Row>
+        {LINKS.feedback && (
+          <Row icon="message-circle" label="Send feedback" last={!LINKS.privacy}>
+            <LinkChip url={LINKS.feedback} label="Write" testID="send-feedback" />
+          </Row>
+        )}
+        {LINKS.privacy && (
+          <Row icon="shield" label="Privacy policy" last>
+            <LinkChip url={LINKS.privacy} label="Read" testID="privacy-policy" />
+          </Row>
+        )}
       </Card>
 
+      {/* Developer tools: dev builds only. In a release they'd hand testers free
+          Wood (the server credits simulated steps) and toggles that do nothing
+          without the server's is_tester flag. */}
+      {__DEV__ && <TestingSection s={s} confirmReset={confirmReset} />}
+    </Screen>
+  );
+}
+
+function TestingSection({
+  s,
+  confirmReset,
+}: {
+  s: {
+    forceLegendary: boolean;
+    forceFoil: boolean;
+    addSteps: (n: number) => void;
+    setSetting: (key: 'forceLegendary' | 'forceFoil', v: boolean) => void;
+    replayOnboarding: () => void;
+  };
+  confirmReset: () => void;
+}) {
+  return (
+    <>
       <View className="mt-7">
         <SectionHeader title="Testing" />
       </View>
@@ -314,12 +351,31 @@ export default function ProfileScreen() {
         <Beaver size={160} />
         <View className="items-center">
           <Beaver size={56} />
-          <AppText tone="muted" className="text-xs mt-1">
+          <AppText tone="soft" className="text-xs mt-1">
             Timber
           </AppText>
         </View>
       </Card>
-    </Screen>
+    </>
+  );
+}
+
+function LinkChip({ url, label, testID }: { url: string; label: string; testID: string }) {
+  return (
+    <Tap
+      onPress={() => {
+        Linking.openURL(url).catch(() =>
+          toast.error('Couldn’t open the link', { description: 'Check that a browser or mail app is installed.' }),
+        );
+      }}
+      testID={testID}
+      haptics="tick"
+      className="bg-primary-soft rounded-chip px-3 py-1.5"
+    >
+      <AppText weight="strong" tone="primary" className="text-xs">
+        {label}
+      </AppText>
+    </Tap>
   );
 }
 
@@ -329,7 +385,7 @@ function MiniStat({ value, label }: { value: string; label: string }) {
       <AppText weight="heavy" className="text-lg" numberOfLines={1}>
         {value}
       </AppText>
-      <AppText tone="muted" className="text-xs">
+      <AppText tone="soft" className="text-xs">
         {label}
       </AppText>
     </Card>
@@ -363,17 +419,34 @@ function Row({
 }
 
 function Stepper({ value, onMinus, onPlus }: { value: string; onMinus: () => void; onPlus: () => void }) {
+  // 44dp touch targets around a 32dp circle: the visible size stays compact.
   return (
     <View className="flex-row items-center">
-      <Tap onPress={onMinus} haptics="tick" className="w-8 h-8 rounded-full bg-mint-soft items-center justify-center">
-        <Feather name="minus" size={15} color={colors.primary.dark} />
+      <Tap
+        onPress={onMinus}
+        haptics="tick"
+        accessibilityLabel="Lower daily goal"
+        testID="goal-minus"
+        className="w-11 h-11 items-center justify-center"
+      >
+        <View className="w-8 h-8 rounded-full bg-mint-soft items-center justify-center">
+          <Feather name="minus" size={15} color={colors.primary.dark} />
+        </View>
       </Tap>
       {/* Wide enough for "30,000" (the max goal) on one line. */}
-      <AppText weight="strong" className="text-sm mx-2.5 text-center" numberOfLines={1} style={{ minWidth: 56 }}>
+      <AppText weight="strong" className="text-sm mx-1 text-center" numberOfLines={1} style={{ minWidth: 56 }}>
         {value}
       </AppText>
-      <Tap onPress={onPlus} haptics="tick" className="w-8 h-8 rounded-full bg-mint-soft items-center justify-center">
-        <Feather name="plus" size={15} color={colors.primary.dark} />
+      <Tap
+        onPress={onPlus}
+        haptics="tick"
+        accessibilityLabel="Raise daily goal"
+        testID="goal-plus"
+        className="w-11 h-11 items-center justify-center"
+      >
+        <View className="w-8 h-8 rounded-full bg-mint-soft items-center justify-center">
+          <Feather name="plus" size={15} color={colors.primary.dark} />
+        </View>
       </Tap>
     </View>
   );

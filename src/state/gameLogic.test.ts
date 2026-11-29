@@ -10,6 +10,8 @@ import {
   cityDisplayName,
   cityPrice,
   cleanCityName,
+  collectedCount,
+  isSetComplete,
   lotsCovered,
   switchCity,
   addToHaul,
@@ -36,6 +38,11 @@ import {
   streak,
   uniqueOwned,
   walkGraph,
+  goalCelebrationDue,
+  raisePastDays,
+  notInTown,
+  packNews,
+  packProgress,
 } from './gameLogic';
 
 type TestId =
@@ -157,6 +164,21 @@ describe('collection and city', () => {
     expect(owned.collection.bakery).toEqual({ count: 2, foil: 1 });
     expect(uniqueOwned(owned)).toBe(2);
     expect(owned.packsOpened).toBe(1);
+  });
+
+  it('knows when a set is complete', () => {
+    const set = { items: [{ id: 'bakery' }, { id: 'lamp-post' }, { id: 'bookshop' }] } as unknown as Parameters<
+      typeof isSetComplete
+    >[1];
+    expect(collectedCount(initialData(), set)).toBe(0);
+    expect(isSetComplete(initialData(), set)).toBe(false);
+    expect(collectedCount(owned, set)).toBe(2);
+    expect(isSetComplete(owned, set)).toBe(false);
+    const all = addCards(owned, [card('bookshop')]);
+    expect(isSetComplete(all, set)).toBe(true);
+    // An entry left at 0 (every copy traded away) doesn't count as owned.
+    expect(isSetComplete({ collection: { ...all.collection, bookshop: { count: 0, foil: 0 } } }, set)).toBe(false);
+    expect(isSetComplete(all, { items: [] })).toBe(false);
   });
 
   it('places only what is owned, on free lots inside the grid', () => {
@@ -496,5 +518,75 @@ describe('several cities (shared pool)', () => {
 
   it('counts the lots a city covers', () => {
     expect(lotsCovered([{ itemId: 'grand-theater', x: 0, y: 0 }, { itemId: 'lamp-post', x: 5, y: 5 }])).toBe(7);
+  });
+});
+
+describe('loop feedback (badge, pack summary, goal, next pack)', () => {
+  it('badges buildings and props that stand in no city, never paths or spare copies', () => {
+    const owned = addCards(initialData(), [
+      card('cobblestone-street'),
+      card('lamp-post'),
+      card('bakery'),
+      card('bakery'),
+      card('flower-kiosk'),
+    ]);
+    expect(notInTown(owned)).toBe(3); // lamp, bakery, kiosk; the street is a path
+    const bakeryBuilt = placeItem(owned, 'bakery', 0, 0)!;
+    expect(notInTown(bakeryBuilt)).toBe(2); // the spare bakery doesn't count
+    const kioskElsewhere = { ...bakeryBuilt, placedElsewhere: { 'flower-kiosk': 1 } };
+    expect(notInTown(kioskElsewhere)).toBe(1);
+  });
+
+  it('marks first-time pulls and counts set progress, once per item', () => {
+    const set = { items: [{ id: 'bakery' }, { id: 'lamp-post' }, { id: 'bookshop' }] } as never;
+    const before = addCards(initialData(), [card('bakery')]).collection;
+    const news = packNews(before, [card('bakery'), card('lamp-post'), card('lamp-post'), card('corner-cafe')], set);
+    expect([...news.newIds].sort()).toEqual(['corner-cafe', 'lamp-post']);
+    expect([news.before, news.after, news.total, news.completed]).toEqual([1, 2, 3, false]);
+    const done = packNews(addCards(initialData(), [card('bakery'), card('lamp-post')]).collection, [card('bookshop')], set);
+    expect(done.completed).toBe(true);
+    // A set that was already complete isn't "completed" again.
+    const again = packNews(
+      addCards(initialData(), [card('bakery'), card('lamp-post'), card('bookshop')]).collection,
+      [card('bookshop')],
+      set,
+    );
+    expect(again.completed).toBe(false);
+  });
+
+  it('celebrates the daily goal once per day', () => {
+    const s = { dateKey: '2026-11-29', stepsToday: 8000, goal: 8000 };
+    expect(goalCelebrationDue(s, null)).toBe(true);
+    expect(goalCelebrationDue(s, '2026-11-28')).toBe(true);
+    expect(goalCelebrationDue(s, '2026-11-29')).toBe(false);
+    expect(goalCelebrationDue({ ...s, stepsToday: 7999 }, null)).toBe(false);
+    expect(goalCelebrationDue({ ...s, goal: 0 }, null)).toBe(false);
+  });
+
+  it('tracks progress toward the next pack', () => {
+    expect(packProgress(150, 300)).toEqual({ ready: false, pct: 0.5, stepsToGo: 1500 });
+    expect(packProgress(450, 300)).toEqual({ ready: true, pct: 1, stepsToGo: 0 });
+  });
+});
+
+describe('raisePastDays (steps walked while the app was closed)', () => {
+  const s = { ...initialData('2026-11-29'), history: { '2026-11-27': 4000 }, lifetimeSteps: 4000 };
+
+  it('raises finished days, never lowers them, and leaves today alone', () => {
+    const { next, raised } = raisePastDays(s, [
+      { key: '2026-11-27', steps: 3000 }, // lower: kept at 4,000
+      { key: '2026-11-28', steps: 6500.7 },
+      { key: '2026-11-29', steps: 900 }, // today: raiseStepsToday's job
+    ]);
+    expect(next.history).toEqual({ '2026-11-27': 4000, '2026-11-28': 6500 });
+    expect(next.lifetimeSteps).toBe(10500);
+    expect(next.stepsToday).toBe(0);
+    expect(raised).toEqual([{ key: '2026-11-28', steps: 6500 }]);
+  });
+
+  it('returns the same state when nothing goes up', () => {
+    const { next, raised } = raisePastDays(s, [{ key: '2026-11-27', steps: 4000 }]);
+    expect(next).toBe(s);
+    expect(raised).toEqual([]);
   });
 });

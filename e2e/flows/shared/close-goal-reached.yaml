@@ -1,0 +1,17 @@
+# Closes the "Daily goal reached!" popup if it came up (it shows once per day,
+# the first time today's steps pass the goal), so the next taps reach the screen.
+appId: host.exp.exponent
+---
+- runFlow:
+    when:
+      visible:
+        id: goal-reached
+    commands:
+      - takeScreenshot: goal-reached
+      - tapOn:
+          id: goal-reached-close
+          retryTapIfNoChange: false
+      - extendedWaitUntil:
+          notVisible:
+            id: goal-reached
+          timeout: 5000

@@ -4,12 +4,12 @@ import React, { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
+import { NextPackCard } from '../../components/home/NextPackCard';
 import { WeekRings } from '../../components/home/WeekSteps';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
 import { AppText } from '../../components/ui/AppText';
 import { Avatar, HERO_ASPECT, HomeHeroArt } from '../../components/ui/illustrations';
 import {
-  ArrowButton,
   Card,
   SectionHeader,
   StatTile,
@@ -17,15 +17,17 @@ import {
   type Stat,
   formatNumber,
 } from '../../components/ui/kit';
+import { ConnectionChip } from '../../components/ui/ConnectionChip';
 import { NotificationBell } from '../../components/ui/NotificationBell';
 import { ProgressRing } from '../../components/ui/ProgressRing';
 import { Screen } from '../../components/ui/Screen';
 import { Tap } from '../../components/ui/Tap';
-import { SET_LISTINGS } from '../../data/sets';
+import { SET_LISTINGS, type SetListing } from '../../data/sets';
+import { openStepSettings } from '../../lib/healthSteps';
 import { recentDays, streak } from '../../state/gameLogic';
 import { unreadCount } from '../../state/notifications';
 import { useGameStore } from '../../state/useGameStore';
-import { colors, softShadow } from '../../theme/tokens';
+import { colors } from '../../theme/tokens';
 
 // Rough averages, good enough for a friendly dashboard.
 const KM_PER_STEP = 0.000762;
@@ -49,14 +51,19 @@ export default function HomeScreen() {
       displayName: st.displayName,
       avatarId: st.avatarId,
       sensor: st.sensor,
+      stepSourceEmpty: st.stepSourceEmpty,
       unread: unreadCount(st.notifications),
       addSteps: st.addSteps,
     })),
   );
   const pct = s.goal > 0 ? s.stepsToday / s.goal : 0;
   const toGo = Math.max(0, s.goal - s.stepsToday);
-  const cheapest = Math.min(...SET_LISTINGS.filter((l) => l.set).map((l) => l.price));
-  const canBuy = s.balance >= cheapest;
+  // The pack Home counts toward: the cheapest set that can be opened.
+  const nextListing = SET_LISTINGS.filter((l) => l.set).reduce<SetListing | undefined>(
+    (best, l) => (!best || l.price < best.price ? l : best),
+    undefined,
+  );
+  const canBuy = !!nextListing && s.balance >= nextListing.price;
 
   const today = useMemo(() => new Date(), []);
   const week = useMemo(() => recentDays(s, today), [s, today]);
@@ -82,7 +89,7 @@ export default function HomeScreen() {
           <Avatar size={52} variant={s.avatarId} />
         </View>
         <View className="flex-1 ml-3">
-          <AppText tone="muted" className="text-sm">
+          <AppText tone="soft" className="text-sm">
             Let’s do this!
           </AppText>
           <AppText weight="heavy" className="text-xl" numberOfLines={1} testID="home-name">
@@ -112,6 +119,8 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <ConnectionChip className="mt-3" />
+
       {/* hero */}
       {/* Pull the block up by the artwork's empty top band so the visible
           gap under the greeting stays ~24dp (mt-6). */}
@@ -125,7 +134,7 @@ export default function HomeScreen() {
         <View className="absolute inset-0" pointerEvents="none">
           <HomeHeroArt width={heroW} />
         </View>
-        <Card className="absolute left-3 right-3 bottom-3 p-4 rounded-tile flex-row items-center" style={softShadow}>
+        <Card className="absolute left-3 right-3 bottom-3 p-4 rounded-tile flex-row items-center">
           <ProgressRing size={62} stroke={8} progress={pct}>
             <AppText weight="heavy" className="text-xs">
               {Math.min(999, Math.round(pct * 100))}%
@@ -133,31 +142,38 @@ export default function HomeScreen() {
           </ProgressRing>
           <View className="flex-1 ml-3.5">
             <AnimatedCounter value={s.stepsToday} size={24} testID="steps-today" />
-            <AppText tone="muted" className="text-xs">
+            <AppText tone="soft" className="text-xs">
               {toGo > 0
                 ? `steps today · ${formatNumber(toGo)} to your goal`
                 : 'steps today · goal reached!'}
             </AppText>
           </View>
-          <ArrowButton testID="home-to-shop" onPress={toShop} />
         </Card>
       </View>
 
-      {/* simulated steps (Expo Go on Android has no step sensor) */}
-      <View className="flex-row items-center justify-between mt-4">
-        <SensorNote sensor={s.sensor} />
-        <Tap
-          onPress={() => s.addSteps(500)}
-          testID="walk-500"
-          haptics="medium"
-          className="flex-row items-center bg-primary-soft rounded-full px-3.5 py-2"
-        >
-          <MaterialCommunityIcons name="walk" size={16} color={colors.primary.dark} />
-          <AppText weight="strong" tone="primary" className="text-xs ml-1">
-            Walk +500
-          </AppText>
-        </Tap>
-      </View>
+      {nextListing && <NextPackCard balance={s.balance} listing={nextListing} />}
+
+      {/* Simulated steps (Expo Go on Android has no step sensor) exist only in
+          dev builds: in a release they would hand testers free Wood from the
+          server and make any pacing feedback meaningless. */}
+      {(__DEV__ || s.sensor !== 'live' || s.stepSourceEmpty) && (
+        <View className="flex-row items-center justify-between mt-4">
+          <SensorNote sensor={s.sensor} sourceEmpty={s.stepSourceEmpty} />
+          {__DEV__ && (
+            <Tap
+              onPress={() => s.addSteps(500)}
+              testID="walk-500"
+              haptics="medium"
+              className="flex-row items-center bg-primary-soft rounded-full px-3.5 py-2"
+            >
+              <MaterialCommunityIcons name="walk" size={16} color={colors.primary.dark} />
+              <AppText weight="strong" tone="primary" className="text-xs ml-1">
+                Walk +500
+              </AppText>
+            </Tap>
+          )}
+        </View>
+      )}
 
       {/* stats */}
       <View className="flex-row gap-3 mt-4">
@@ -183,30 +199,53 @@ function StreakChip({ days }: { days: number }) {
       testID="home-streak"
     >
       <MaterialCommunityIcons name="fire" size={14} color={colors.accent.DEFAULT} />
-      <AppText weight="strong" className="text-xs ml-1">
+      {/* One line: Android sometimes measures "1-day streak" a hair narrower than it draws it,
+          then wraps "streak" onto a second line that the chip's height hides. */}
+      <AppText weight="strong" className="text-xs ml-1" numberOfLines={1}>
         {days}-day streak
       </AppText>
     </View>
   );
 }
 
-function SensorNote({ sensor }: { sensor: string }) {
+/**
+ * Where steps come from, when that needs saying: a problem says how to fix it,
+ * and a tap opens the settings that fix it.
+ */
+function SensorNote({ sensor, sourceEmpty }: { sensor: string; sourceEmpty: boolean }) {
+  const fixable = sensor === 'denied' || (sensor === 'live' && sourceEmpty);
   const text =
     sensor === 'live'
-      ? 'Counting with your phone'
+      ? sourceEmpty
+        ? 'No steps recorded this week. Tap to check that Google Fit or your health app records steps.'
+        : 'Counting with your phone'
       : sensor === 'checking'
-        ? 'Looking for step sensor…'
+        ? 'Looking for your step counter…'
         : sensor === 'denied'
-          ? 'Step counting is off in Settings'
-          : 'Step sensor unavailable here';
-  return (
-    <View className="flex-row items-center flex-1 mr-3">
+          ? 'Step counting is off. Tap to allow it.'
+          : 'This phone can’t share its steps with the app yet';
+  const note = (
+    <>
       <View
-        className={`w-2 h-2 rounded-full mr-2 ${sensor === 'live' ? 'bg-primary' : 'bg-muted'}`}
+        className={`w-2 h-2 rounded-full mr-2 ${sensor === 'live' && !sourceEmpty ? 'bg-primary' : fixable ? 'bg-accent' : 'bg-muted'}`}
       />
-      <AppText tone="muted" className="text-xs" numberOfLines={1}>
+      <AppText tone="soft" className="text-xs flex-1" numberOfLines={2}>
         {text}
       </AppText>
-    </View>
+    </>
+  );
+  if (!fixable) return <View className="flex-row items-center flex-1 mr-3">{note}</View>;
+  return (
+    <Tap
+      onPress={openStepSettings}
+      haptics="tick"
+      testID="step-settings"
+      accessibilityLabel={text}
+      // Tap's `style` sizes its outer box (the flex child); `className` styles the pressable surface inside.
+      style={{ flex: 1, marginRight: 12 }}
+      className="flex-row items-center py-1"
+    >
+      {note}
+    </Tap>
   );
 }

@@ -1,11 +1,12 @@
 import { Canvas, Circle, Group, LinearGradient, Oval, Path, Rect, vec } from '@shopify/react-native-skia';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ItemArt } from '../../components/items/ItemArt';
 import { AppText } from '../../components/ui/AppText';
+import { GlowTag } from '../../components/ui/GlowTag';
 import { PackThumb } from '../../components/ui/illustrations';
 import {
   Card,
@@ -23,7 +24,7 @@ import { RARITY_COLOR, RARITY_LABEL, RARITY_ORDER, RARITY_WEIGHTS, FOIL_CHANCE }
 import { getListing, type SetListing } from '../../data/sets';
 import type { ItemDef } from '../../data/sets/types';
 import { buyErrorMessage } from '../../state/messages';
-import { stepsForWood } from '../../state/gameLogic';
+import { collectedCount, isSetComplete, stepsForWood } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { cardShadow, colors } from '../../theme/tokens';
 
@@ -47,8 +48,15 @@ export default function SetDetailScreen() {
 
   if (!listing) {
     return (
-      <View className="flex-1 bg-canvas items-center justify-center">
-        <AppText weight="strong">Set not found</AppText>
+      <View className="flex-1 bg-canvas items-center justify-center px-10">
+        <AppText weight="strong" className="text-base text-center">
+          This set isn’t in the shop any more
+        </AppText>
+        <PillButton
+          label="Back to the shop"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}
+          style={{ marginTop: 16, alignSelf: 'stretch' }}
+        />
       </View>
     );
   }
@@ -66,6 +74,8 @@ export default function SetDetailScreen() {
     setBuying(false);
     if (result.ok) {
       router.push('/open-pack');
+    } else if (result.reason === 'delivered_late') {
+      toast.success('Pack bought', { id: 'buy-error', description: buyErrorMessage(result.reason) });
     } else {
       // Same id: tapping Buy again updates the toast instead of stacking copies.
       toast.error('Couldn’t buy pack', { id: 'buy-error', description: buyErrorMessage(result.reason) });
@@ -82,6 +92,12 @@ export default function SetDetailScreen() {
           <View className="absolute left-4" style={{ top: 14 }}>
             <IconButton icon="chevron-left" onPress={() => router.back()} accessibilityLabel="Back" testID="set-back" />
           </View>
+          {listing.set && isSetComplete({ collection }, listing.set) && (
+            // Level with the back button's centre (44 tall at top 14; the tag is 22).
+            <View className="absolute right-4" style={{ top: 25 }}>
+              <GlowTag variant="completed" testID="set-completed" />
+            </View>
+          )}
         </View>
 
         {/* name card overlapping the picture, price tag on the right */}
@@ -95,7 +111,7 @@ export default function SetDetailScreen() {
             </View>
           </Card>
           <View className="pt-6">
-            <PriceTag label={live ? formatNumber(listing.price) : 'Soon'} sub={live ? 'Wood / pack' : undefined} wood />
+            <PriceTag label={live ? formatNumber(listing.price) : 'Soon'} wood={live} />
           </View>
         </View>
 
@@ -103,14 +119,14 @@ export default function SetDetailScreen() {
           <AppText weight="heavy" className="text-base">
             About this set
           </AppText>
-          <AppText tone="muted" className="text-sm mt-2 leading-6" numberOfLines={expanded ? undefined : 3}>
+          <AppText tone="soft" className="text-sm mt-2 leading-6" numberOfLines={expanded ? undefined : 3}>
             {listing.blurb}{' '}
             {live
               ? 'Each pack holds 5 cards. Every card is a street, prop or building for your city, and any card has a 10% chance to be foil.'
               : 'This set is still being built. Keep walking and save up Wood for it.'}
           </AppText>
           <Tap onPress={() => setExpanded((v) => !v)} haptics="tick" style={{ alignSelf: 'flex-start' }}>
-            <AppText weight="strong" tone="accent" className="text-sm mt-1">
+            <AppText weight="strong" tone="primary" className="text-sm mt-1">
               {expanded ? 'Show less' : 'Show more'}
             </AppText>
           </Tap>
@@ -122,8 +138,8 @@ export default function SetDetailScreen() {
               <AppText weight="heavy" className="text-base">
                 In this set
               </AppText>
-              <AppText tone="muted" className="text-xs">
-                {listing.set.items.filter((i) => (collection[i.id]?.count ?? 0) > 0).length} of{' '}
+              <AppText tone="soft" className="text-xs">
+                {collectedCount({ collection }, listing.set)} of{' '}
                 {listing.set.items.length} collected
               </AppText>
             </View>
@@ -154,6 +170,7 @@ export default function SetDetailScreen() {
         <View onLayout={(e) => setOddsAnchor(e.nativeEvent.layout)}>
           <SquareButton
             icon="percent"
+            outline
             active={showOdds}
             testID="toggle-odds"
             onPress={() => setShowOdds((v) => !v)}
@@ -247,7 +264,7 @@ function ItemTile({ item, owned, poolSize }: { item: ItemDef; owned: number; poo
       </AppText>
       <View className="flex-row items-center mt-0.5">
         <View className="w-2 h-2 rounded-full mr-1" style={{ backgroundColor: c.main }} />
-        <AppText tone="muted" className="text-[10px]">
+        <AppText tone="soft" className="text-[10px]">
           {RARITY_LABEL[item.rarity]} · {chance < 1 ? chance.toFixed(1) : Math.round(chance)}%
         </AppText>
       </View>
@@ -255,8 +272,23 @@ function ItemTile({ item, owned, poolSize }: { item: ItemDef; owned: number; poo
   );
 }
 
-/** Header picture: sky, hills and a few of the set's buildings, with the pack in front. */
+/**
+ * Header picture. A set with banner art shows that (it's a whole scene, so no pack on top: it would
+ * cover the scene's focal point). Otherwise: sky, hills and a few of the set's buildings, with the pack in front.
+ */
 function SetScene({ listing, width, height }: { listing: SetListing; width: number; height: number }) {
+  if (listing.banner) {
+    // Explicit height: a required image otherwise defaults to its file's pixel size. Width is 100% of
+    // the hero box: the window width can be a few dp off the laid-out box, which left a gap on the right.
+    // The name card overlaps the bottom ~56 dp, which is plain ground in the art.
+    return (
+      <Image source={listing.banner} resizeMode="cover" style={{ width: '100%', height }} accessibilityIgnoresInvertColors />
+    );
+  }
+  return <DrawnScene listing={listing} width={width} height={height} />;
+}
+
+function DrawnScene({ listing, width, height }: { listing: SetListing; width: number; height: number }) {
   const showcase = useMemo(() => {
     const items = listing.set?.items ?? [];
     const pick = (id: string) => items.find((i) => i.id === id);

@@ -14,14 +14,13 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptic } from '../../lib/haptics';
+import { SPRING } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
 import { Tap } from './Tap';
 
 // Design and behaviour translated from Rare UI's "Delete button" (rareui.com,
 // MIT + Commons Clause). Original React Native implementation.
 
-const OPEN = { stiffness: 340, damping: 24, mass: 0.7 } as const;
-const LID = { stiffness: 300, damping: 9, mass: 0.6 } as const;
 
 type Phase = 'idle' | 'open' | 'done';
 
@@ -60,8 +59,8 @@ export function DeleteButton({
   const panel = inner * 2 + 8;
 
   useEffect(() => {
-    open.set(withSpring(phase === 'open' ? 1 : 0, OPEN));
-    lid.set(withSpring(phase === 'open' ? 1 : 0, LID));
+    open.set(withSpring(phase === 'open' ? 1 : 0, SPRING.settle));
+    lid.set(withSpring(phase === 'open' ? 1 : 0, SPRING.pop));
     done.set(
       phase === 'done'
         ? withDelay(120, withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic) }))

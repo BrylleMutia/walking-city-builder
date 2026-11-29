@@ -1,9 +1,9 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Canvas } from '@shopify/react-native-skia';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, LinearTransition } from 'react-native-reanimated';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import Animated, { FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -19,10 +19,13 @@ import type { ItemDef, ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
 import { GRID_SIZE, activeCityOf, available, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
+import { LAYOUT, riseIn } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
 
 const ITEMS: Record<ItemId, ItemDef> = Object.fromEntries(ALL_ITEMS.map((i) => [i.id, i])) as Record<ItemId, ItemDef>;
 const RARITY_RANK: Record<ItemDef['rarity'], number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
+/** One inventory tile (58 art + padding + border) plus the gap after it. */
+const INVENTORY_STRIDE = 76;
 
 /** Says why a multi-lot building didn't go down (one toast, updated in place). */
 const noRoom = (itemId: ItemId) => {
@@ -53,8 +56,13 @@ export default function CityScreen() {
   const cityName = useGameStore((s) => cityDisplayName(s.cities, activeCityOf(s), s.displayName));
   const activeCity = useGameStore(activeCityOf);
   const removeAt = useGameStore((s) => s.removeAt);
+  const hintSeen = useGameStore((s) => s.cityHintSeen);
+  const markCityHintSeen = useGameStore((s) => s.markCityHintSeen);
   const [sel, setSel] = useState<Selection>(null);
   const [view, setView] = useState<'iso' | 'top'>('iso');
+  const inventoryScroll = useRef<ScrollViewInstance>(null);
+  /** From "Go to my city" after a pack: the pack's best building, ready to place. */
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
 
   const inventory = useMemo(
     () =>
@@ -68,6 +76,26 @@ export default function CityScreen() {
         .map((i) => ({ item: i, free: available(state, i.id) })),
     [state],
   );
+
+  // Arriving from a pack: select its best building and bring it into view in
+  // the inventory, so placing the new pull is one tap on the lawn away. The
+  // selection is set while rendering (once per arrival), the scroll after it.
+  const focusIndex = focus ? inventory.findIndex((e) => e.item.id === focus && e.free > 0) : -1;
+  const [handledFocus, setHandledFocus] = useState<string | undefined>(undefined);
+  if (focus !== handledFocus) {
+    setHandledFocus(focus);
+    if (focusIndex >= 0) setSel({ kind: 'item', itemId: inventory[focusIndex].item.id });
+  }
+  useEffect(() => {
+    if (!focus) return;
+    // Consumed: coming back to the tab later must not select it again.
+    router.setParams({ focus: undefined });
+    if (focusIndex < 0) return;
+    // Keep the previous tile peeking in from the left.
+    requestAnimationFrame(() =>
+      inventoryScroll.current?.scrollTo({ x: Math.max(0, focusIndex * INVENTORY_STRIDE - 40), animated: true }),
+    );
+  }, [focus, focusIndex]);
 
   // Big buildings cover several lots each.
   const lotsBuilt = useMemo(() => lotsCovered(state.city), [state.city]);
@@ -118,6 +146,7 @@ export default function CityScreen() {
       }
       if (sel?.kind === 'item') {
         if (s.placeItem(sel.itemId, x, y)) {
+          if (!s.cityHintSeen) s.markCityHintSeen();
           // Paths are stamped many times in a row: keep their feedback light.
           if (ITEMS[sel.itemId].kind === 'path') haptic.light();
           else haptic.medium();
@@ -173,7 +202,7 @@ export default function CityScreen() {
           <Feather name="map-pin" size={20} color={colors.accent.DEFAULT} />
         </View>
         <View className="flex-1 ml-3">
-          <AppText tone="muted" className="text-xs">
+          <AppText tone="soft" className="text-xs">
             My city
           </AppText>
           {/* The town name is the switcher: every city, new ones, rename, delete. */}
@@ -227,11 +256,23 @@ export default function CityScreen() {
             />
           </Tap>
           <View className="h-px bg-line mx-2" />
-          <Tap onPress={() => map.current?.zoomBy(1.3)} testID="city-zoom-in" haptics="tick" className="w-11 h-11 items-center justify-center">
+          <Tap
+            onPress={() => map.current?.zoomBy(1.3)}
+            testID="city-zoom-in"
+            accessibilityLabel="Zoom in"
+            haptics="tick"
+            className="w-11 h-11 items-center justify-center"
+          >
             <Feather name="plus" size={20} color={colors.ink.DEFAULT} />
           </Tap>
           <View className="h-px bg-line mx-2" />
-          <Tap onPress={() => map.current?.zoomBy(1 / 1.3)} testID="city-zoom-out" haptics="tick" className="w-11 h-11 items-center justify-center">
+          <Tap
+            onPress={() => map.current?.zoomBy(1 / 1.3)}
+            testID="city-zoom-out"
+            accessibilityLabel="Zoom out"
+            haptics="tick"
+            className="w-11 h-11 items-center justify-center"
+          >
             <Feather name="minus" size={20} color={colors.ink.DEFAULT} />
           </Tap>
         </View>
@@ -250,10 +291,30 @@ export default function CityScreen() {
           <Feather name="crosshair" size={20} color={colors.primary.dark} />
         </Tap>
 
+        {/* First visit with something to build: how placing works, until the first placement or "Got it". */}
+        {!hintSeen && !sel && view === 'iso' && inventory.length > 0 && (
+          <Animated.View
+            entering={riseIn()}
+            exiting={FadeOutDown.duration(150)}
+            className="absolute left-3 top-3 bg-card rounded-chip pl-3 pr-1 py-1 flex-row items-center"
+            style={[cardShadow, { maxWidth: '78%' }]}
+            testID="city-first-hint"
+          >
+            <AppText weight="semi" className="text-xs flex-1">
+              Tap a building below, then tap the lawn to build it
+            </AppText>
+            <Tap onPress={markCityHintSeen} haptics="tick" testID="city-hint-close" className="px-2.5 py-2">
+              <AppText weight="strong" tone="primary" className="text-xs">
+                Got it
+              </AppText>
+            </Tap>
+          </Animated.View>
+        )}
+
         {/* "You" style hint bubble */}
         {(sel?.kind === 'item' || sel?.kind === 'moving' || (view === 'top' && !sel)) && (
           <Animated.View
-            entering={FadeInDown.springify().damping(16)}
+            entering={riseIn()}
             exiting={FadeOutDown.duration(150)}
             className="absolute left-3 top-3 bg-card rounded-chip px-3 py-2"
             style={cardShadow}
@@ -261,10 +322,10 @@ export default function CityScreen() {
             <AppText weight="semi" className="text-xs">
               {sel?.kind === 'item'
                 ? footprintLabel(sel.itemId)
-                  ? `Tap a lot to build · needs ${footprintLabel(sel.itemId)}`
-                  : 'Tap an empty lot to build'
+                  ? `Tap the lawn to build · needs ${footprintLabel(sel.itemId)} free squares`
+                  : 'Tap an empty square to build'
                 : sel?.kind === 'moving'
-                  ? 'Tap a lot to move its back corner there'
+                  ? 'Tap where it should go'
                   : 'Hold and drag to move · same-size buildings swap'}
             </AppText>
           </Animated.View>
@@ -275,8 +336,8 @@ export default function CityScreen() {
           {focusItem ? (
             <Animated.View
               key={sel?.kind === 'tile' || sel?.kind === 'moving' ? `t${sel.x}-${sel.y}` : `i${focusItem.id}`}
-              entering={FadeInDown.springify().damping(15)}
-              layout={LinearTransition.springify()}
+              entering={riseIn()}
+              layout={LAYOUT}
             >
               <Card className="p-2.5 flex-row items-center">
                 <View
@@ -291,7 +352,7 @@ export default function CityScreen() {
                   <AppText weight="strong" className="text-base" numberOfLines={1}>
                     {focusItem.name}
                   </AppText>
-                  <AppText tone="muted" className="text-xs mt-0.5" numberOfLines={2}>
+                  <AppText tone="soft" className="text-xs mt-0.5" numberOfLines={2}>
                     {RARITY_LABEL[focusItem.rarity]} · {focusItem.flavor}
                   </AppText>
                   <View className="flex-row mt-2">
@@ -325,7 +386,7 @@ export default function CityScreen() {
                 <AppText weight="strong" className="text-base">
                   An empty lawn, for now
                 </AppText>
-                <AppText tone="muted" className="text-xs mt-0.5">
+                <AppText tone="soft" className="text-xs mt-0.5">
                   Open a booster pack to get your first buildings.
                 </AppText>
               </View>
@@ -338,6 +399,7 @@ export default function CityScreen() {
       {/* inventory */}
       {inventory.length > 0 && (
         <ScrollView
+          ref={inventoryScroll}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flexGrow: 0 }}
@@ -397,7 +459,7 @@ function Chip({
   return (
     <Tap onPress={onPress} testID={testID} haptics="tick" className="flex-row items-center bg-accent-soft rounded-chip px-3 py-1.5">
       <Feather name={icon} size={13} color={colors.accent.DEFAULT} />
-      <AppText weight="strong" tone="accent" className="text-xs ml-1.5">
+      <AppText weight="strong" className="text-xs ml-1.5">
         {label}
       </AppText>
     </Tap>

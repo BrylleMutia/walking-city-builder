@@ -1,6 +1,6 @@
-import { cellsOf, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
+import { cellsOf, getItem, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
 import { DEFAULT_AVATAR, type AvatarId } from '../data/avatars';
-import type { ItemId } from '../data/sets/types';
+import type { CardSet, ItemId } from '../data/sets/types';
 
 /** Pure game rules. No React, no storage: easy to test and to reason about. */
 
@@ -66,8 +66,8 @@ export const CITY_PRICE_STEP = 1000;
 export const MAX_CITIES = 10;
 /** Same bound as the server's `cities.name`. */
 export const CITY_NAME_MAX = 24;
-/** Must match the server's `game_config.starting_balance` (two Cozy Downtown packs). */
-export const STARTING_WOOD = 400;
+/** Must match the server's `game_config.starting_balance` (exactly one Cozy Downtown pack). */
+export const STARTING_WOOD = 300;
 /** Must match the server's `game_config.wood_drop_chance`; used only for "about N steps to go" hints. */
 export const WOOD_DROP_CHANCE = 0.1;
 export const DEFAULT_GOAL = 8000;
@@ -152,6 +152,35 @@ export function raiseStepsToday<T extends GameData>(s: T, total: number, today: 
   const rolled = rollDay(s, today);
   if (!Number.isFinite(total)) return rolled;
   return addSteps(rolled, Math.floor(total) - rolled.stepsToday, today);
+}
+
+/** How many finished days the phone's own step history is read back for (the server accepts a week). */
+export const BACKFILL_DAYS = 7;
+
+/**
+ * Raises finished days to totals the phone reports (steps walked while the
+ * app was closed, before midnight). Like `raiseStepsToday` it never lowers a
+ * day, and today is left to `raiseStepsToday`. Returns the days that went up,
+ * for the server.
+ */
+export function raisePastDays<T extends GameData>(
+  s: T,
+  days: readonly { key: string; steps: number }[],
+): { next: T; raised: { key: string; steps: number }[] } {
+  const history = { ...s.history };
+  const raised: { key: string; steps: number }[] = [];
+  let added = 0;
+  for (const d of days) {
+    if (!Number.isFinite(d.steps) || d.key >= s.dateKey) continue;
+    const steps = Math.floor(d.steps);
+    const had = history[d.key] ?? 0;
+    if (steps <= had) continue;
+    history[d.key] = steps;
+    added += steps - had;
+    raised.push({ key: d.key, steps });
+  }
+  if (raised.length === 0) return { next: s, raised };
+  return { next: { ...s, history, lifetimeSteps: s.lifetimeSteps + added }, raised };
 }
 
 /**
@@ -455,6 +484,75 @@ export function streak(s: DayData, today: Date): number {
 
 export function uniqueOwned(s: Pick<GameData, 'collection'>): number {
   return Object.values(s.collection).filter((o) => o && o.count > 0).length;
+}
+
+/** Distinct items of `set` the player owns at least one card of ("8 of 13 collected"). */
+export function collectedCount(s: Pick<GameData, 'collection'>, set: Pick<CardSet, 'items'>): number {
+  return set.items.filter((i) => (s.collection[i.id]?.count ?? 0) > 0).length;
+}
+
+/** Every item of the set owned: the Shop banner and set page show a "Completed" tag. */
+export function isSetComplete(s: Pick<GameData, 'collection'>, set: Pick<CardSet, 'items'>): boolean {
+  return set.items.length > 0 && collectedCount(s, set) === set.items.length;
+}
+
+/**
+ * Buildings and props the player owns but hasn't put in any city yet: the
+ * City tab's badge. Paths are left out (2–4 tiles per card would pin the badge
+ * at 99+), and so are spare copies of something already standing somewhere, so
+ * the badge clears once every kind of building is in town.
+ */
+export function notInTown(s: Pick<GameData, 'collection' | 'city' | 'placedElsewhere'>): number {
+  let n = 0;
+  for (const [id, owned] of Object.entries(s.collection) as [ItemId, Owned | undefined][]) {
+    if (!owned || owned.count <= 0 || getItem(id)?.kind === 'path') continue;
+    if (placedCount(s, id) + (s.placedElsewhere[id] ?? 0) === 0) n++;
+  }
+  return n;
+}
+
+/** What a just-opened pack changed in its set, for the summary ("NEW", "9/13 +2", "Set complete!"). */
+export interface PackNews {
+  /** Items the player had no copy of before this pack. */
+  newIds: ReadonlySet<ItemId>;
+  before: number;
+  after: number;
+  total: number;
+  /** This pack finished the set. */
+  completed: boolean;
+}
+
+export function packNews(
+  collectionBefore: GameData['collection'],
+  cards: readonly { item: { id: ItemId } }[],
+  set: Pick<CardSet, 'items'>,
+): PackNews {
+  const newIds = new Set<ItemId>();
+  for (const c of cards) {
+    if ((collectionBefore[c.item.id]?.count ?? 0) <= 0) newIds.add(c.item.id);
+  }
+  const before = collectedCount({ collection: collectionBefore }, set);
+  const after = before + set.items.filter((i) => newIds.has(i.id)).length;
+  const total = set.items.length;
+  return { newIds, before, after, total, completed: total > 0 && before < total && after === total };
+}
+
+/** Today's steps reached the goal and today's celebration hasn't played yet. */
+export function goalCelebrationDue(
+  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'goal'>,
+  celebratedDay: string | null,
+): boolean {
+  return s.goal > 0 && s.stepsToday >= s.goal && celebratedDay !== s.dateKey;
+}
+
+/** Progress toward affording a pack of `price` Wood (the Home "Next pack" card). */
+export function packProgress(balance: number, price: number): { ready: boolean; pct: number; stepsToGo: number } {
+  const short = Math.max(0, price - balance);
+  return {
+    ready: short === 0,
+    pct: price > 0 ? Math.min(1, Math.max(0, balance) / price) : 1,
+    stepsToGo: stepsForWood(short),
+  };
 }
 
 export function foilsOwned(s: Pick<GameData, 'collection'>): number {

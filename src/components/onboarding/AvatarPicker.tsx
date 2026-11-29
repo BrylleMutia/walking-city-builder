@@ -4,13 +4,13 @@ import { View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { AVATARS, type AvatarId } from '../../data/avatars';
+import { SPRING } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { Avatar } from '../ui/illustrations';
 import { Tap } from '../ui/Tap';
 
 const GAP = 10;
 const RING = 3;
-const POP = { stiffness: 380, damping: 14, mass: 0.6 } as const;
 
 /** One row of the five portraits; the chosen one pops up with a green ring and a check. */
 export function AvatarPicker({
@@ -49,7 +49,7 @@ function Option({
 }) {
   const on = useSharedValue(selected ? 1 : 0);
   useEffect(() => {
-    on.set(withSpring(selected ? 1 : 0, POP));
+    on.set(withSpring(selected ? 1 : 0, SPRING.pop));
   }, [selected, on]);
 
   const ring = useAnimatedStyle(() => ({

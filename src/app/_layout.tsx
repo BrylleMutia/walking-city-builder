@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { GoalReachedModal } from '../components/home/GoalReachedModal';
 import { Toaster } from '../components/ui/Toaster';
 import { WoodHaulModal } from '../components/wood/WoodHaulModal';
 import { useGameStore } from '../state/useGameStore';
@@ -21,6 +22,9 @@ import { useStepTracker } from '../state/useStepTracker';
 import { colors } from '../theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** A screen that throws while rendering shows a "Try again" screen instead of closing the app. */
+export { CrashScreen as ErrorBoundary } from '../components/ui/CrashScreen';
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -69,8 +73,6 @@ export default function RootLayout() {
             name="open-pack"
             options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
           />
-          <Stack.Screen name="dev/components" />
-          <Stack.Screen name="dev/signup/[variant]" options={{ contentStyle: { backgroundColor: colors.card } }} />
           <Stack.Screen name="edit-name" options={{ contentStyle: { backgroundColor: colors.card } }} />
           {/* The bell on Home. */}
           <Stack.Screen name="notifications" />
@@ -86,6 +88,11 @@ export default function RootLayout() {
             }}
           />
         </Stack.Protected>
+        {/* Developer screens (Profile → Testing): dev builds only. */}
+        <Stack.Protected guard={onboarded && __DEV__}>
+          <Stack.Screen name="dev/components" />
+          <Stack.Screen name="dev/signup/[variant]" options={{ contentStyle: { backgroundColor: colors.card } }} />
+        </Stack.Protected>
         {/* Last step of onboarding, and reachable from Profile later. */}
         <Stack.Screen name="save-progress" options={{ contentStyle: { backgroundColor: colors.card } }} />
         <Stack.Screen name="account/email" options={{ contentStyle: { backgroundColor: colors.card } }} />
@@ -95,6 +102,8 @@ export default function RootLayout() {
       </Stack>
       {/* "Your walk paid off": raised by an app open (useCloudSync → connect). */}
       {onboarded && <WoodHaulModal />}
+      {/* "Daily goal reached!": once per day, after the Wood popup if both are due. */}
+      {onboarded && <GoalReachedModal />}
       {/* Global toasts, above every screen of the stack. */}
       <Toaster />
     </GestureHandlerRootView>

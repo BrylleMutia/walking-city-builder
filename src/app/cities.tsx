@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -26,6 +26,7 @@ import {
   type CitySummary,
 } from '../state/gameLogic';
 import { useGameStore } from '../state/useGameStore';
+import { LAYOUT } from '../theme/motion';
 import { colors, fonts } from '../theme/tokens';
 
 const MAP_W = 88;
@@ -91,6 +92,15 @@ export default function CitiesSheet() {
     const res = await useGameStore.getState().renameCity(id, text);
     if (!res.ok) toast.error('Couldn’t rename the city', { description: cityErrorMessage(res.reason) });
   };
+  // What's typed in the open name field; null until it changes. Done and
+  // tapping away both save it (tapping away used to throw the new name away).
+  const draft = useRef<string | null>(null);
+  const commit = (id: string) => {
+    const text = draft.current;
+    draft.current = null;
+    if (text === null) setEditing(null);
+    else void rename(id, text);
+  };
 
   const remove = async (c: CitySummary, name: string) => {
     const res = await useGameStore.getState().deleteCity(c.id);
@@ -108,7 +118,7 @@ export default function CitiesSheet() {
           <AppText weight="heavy" className="text-2xl">
             Your cities
           </AppText>
-          <AppText tone="muted" className="text-sm mt-0.5">
+          <AppText tone="soft" className="text-sm mt-0.5">
             Every city builds from the same cards.
           </AppText>
         </View>
@@ -122,7 +132,7 @@ export default function CitiesSheet() {
           const lots = isActive ? lotsCovered(s.city) : c.lots;
           const tiles = isActive ? s.city : (s.cityTiles[c.id] ?? (c.lots === 0 ? [] : null));
           return (
-            <Animated.View key={c.id} entering={FadeIn.duration(200)} layout={LinearTransition.springify()}>
+            <Animated.View key={c.id} entering={FadeIn.duration(200)} layout={LAYOUT}>
               <Tap onPress={() => pick(c.id)} testID={`city-row-${i}`} haptics="tick" accessibilityLabel={`${name}, ${lots} lots built`}>
                 <Card className={`p-2.5 flex-row items-center border-2 ${isActive ? 'border-primary' : 'border-card'}`}>
                   <View className="rounded-tile bg-mint-soft items-center justify-center" style={{ width: MAP_W + 8, height: MAP_H + 8 }}>
@@ -140,8 +150,11 @@ export default function CitiesSheet() {
                         autoCapitalize="words"
                         autoCorrect={false}
                         returnKeyType="done"
-                        onSubmitEditing={(e) => void rename(c.id, e.nativeEvent.text)}
-                        onBlur={() => setEditing(null)}
+                        onChangeText={(t) => {
+                          draft.current = t;
+                        }}
+                        onSubmitEditing={() => commit(c.id)}
+                        onBlur={() => commit(c.id)}
                         style={{ fontFamily: fonts.strong, fontSize: 16, color: colors.ink.DEFAULT, paddingVertical: 2 }}
                       />
                     ) : (
@@ -149,7 +162,7 @@ export default function CitiesSheet() {
                         {name}
                       </AppText>
                     )}
-                    <AppText tone="muted" className="text-xs mt-0.5">
+                    <AppText tone="soft" className="text-xs mt-0.5">
                       {`${lots} of ${GRID_SIZE * GRID_SIZE} lots built`}
                     </AppText>
                     {isActive && (
@@ -163,15 +176,18 @@ export default function CitiesSheet() {
                   </View>
                   <IconButton
                     icon="edit-2"
-                    size={36}
-                    onPress={() => setEditing(editing === c.id ? null : c.id)}
+                    size={44}
+                    onPress={() => {
+                      draft.current = null;
+                      setEditing(editing === c.id ? null : c.id);
+                    }}
                     accessibilityLabel={`Rename ${name}`}
                     testID={`city-rename-${i}`}
                   />
                   {s.cities.length > 1 && (
                     <View className="ml-1.5">
                       <DeleteButton
-                        size={36}
+                        size={44}
                         onConfirm={() => void remove(c, name)}
                         accessibilityLabel={`Remove ${name}`}
                         testID={`city-delete-${i}`}
@@ -196,7 +212,7 @@ export default function CitiesSheet() {
             onPress={() => void create()}
             testID="city-create"
           />
-          <AppText tone="muted" className="text-xs text-center mt-2" testID="city-create-hint">
+          <AppText tone="soft" className="text-xs text-center mt-2" testID="city-create-hint">
             {atCap
               ? `You have all ${MAX_CITIES} cities you can build.`
               : short > 0

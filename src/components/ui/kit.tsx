@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import { View, type ViewProps } from 'react-native';
 
-import { cardShadow, colors, softShadow } from '../../theme/tokens';
+import { cardShadow, colors } from '../../theme/tokens';
 import { AnimatedCounter } from './AnimatedCounter';
 import { AppText } from './AppText';
 import { Tap } from './Tap';
@@ -85,8 +85,9 @@ export function PillButton({
           ? 'bg-card border-2 border-primary'
           : 'bg-primary';
   const light = variant === 'soft' || variant === 'outline';
-  const tone = disabled ? 'muted' : light ? 'primary' : 'white';
-  const iconColor = disabled ? colors.muted : light ? colors.primary.dark : '#FFFFFF';
+  // Disabled buttons often carry the message ("~3,000 more steps to go"), so their text stays readable.
+  const tone = disabled ? 'soft' : light ? 'primary' : 'white';
+  const iconColor = disabled ? colors.ink.soft : light ? colors.primary.dark : colors.card;
   return (
     <Tap
       onPress={onPress}
@@ -134,23 +135,33 @@ export function SquareButton({
   icon,
   onPress,
   active,
+  outline,
   accessibilityLabel,
   testID,
 }: {
   icon: FeatherName;
   onPress?: () => void;
   active?: boolean;
+  /** Next to a filled main button: keeps "one filled button per screen". */
+  outline?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 }) {
+  const bg = outline
+    ? active
+      ? 'bg-primary-soft border-2 border-primary'
+      : 'bg-card border-2 border-primary'
+    : active
+      ? 'bg-primary-dark'
+      : 'bg-primary';
   return (
     <Tap
       onPress={onPress}
       testID={testID}
       accessibilityLabel={accessibilityLabel ?? icon}
-      className={`w-14 h-14 rounded-tile items-center justify-center ${active ? 'bg-primary-dark' : 'bg-primary'}`}
+      className={`w-14 h-14 rounded-tile items-center justify-center ${bg}`}
     >
-      <Feather name={icon} size={20} color="#FFFFFF" />
+      <Feather name={icon} size={20} color={outline ? colors.primary.dark : colors.card} />
     </Tap>
   );
 }
@@ -171,15 +182,9 @@ export function ArrowButton({
       testID={testID}
       accessibilityLabel="Open"
       className="w-11 h-11 rounded-full bg-accent items-center justify-center"
-      surfaceStyle={{
-        shadowColor: colors.accent.DEFAULT,
-        shadowOpacity: 0.35,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 4,
-      }}
+      surfaceStyle={{ boxShadow: '0px 4px 10px rgba(255, 138, 60, 0.35)' }}
     >
-      <Feather name={icon} size={20} color="#FFFFFF" />
+      <Feather name={icon} size={20} color={colors.card} />
     </Tap>
   );
 }
@@ -203,44 +208,39 @@ export function SectionHeader({
         {title}
       </AppText>
       {right}
-      {!right && action && (
+      {!right && action && onAction && (
         <Tap onPress={onAction} haptics="tick" hitSlop={10}>
-          <AppText weight="semi" tone="muted" className="text-sm">
+          <AppText weight="semi" tone="soft" className="text-sm">
             {action}
           </AppText>
         </Tap>
+      )}
+      {/* Without a handler it's a label, not a control: no press feedback. */}
+      {!right && action && !onAction && (
+        <AppText weight="semi" tone="soft" className="text-sm">
+          {action}
+        </AppText>
       )}
     </View>
   );
 }
 
-/** The orange price badge that overlaps card corners. */
-export function PriceTag({ label, sub, wood }: { label: string; sub?: string; wood?: boolean }) {
+/** The orange price badge that overlaps card corners. `wood` puts the Wood coin before the amount ("🪵 200"). */
+export function PriceTag({ label, wood }: { label: string; wood?: boolean }) {
   return (
-    <View className="items-center">
-      <View
-        className="bg-accent rounded-chip px-3 py-2 border-[3px] border-card"
-        style={{
-          shadowColor: colors.accent.DEFAULT,
-          shadowOpacity: 0.3,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 3,
-        }}
-      >
-        <AppText weight="heavy" tone="white" className="text-base">
-          {label}
-        </AppText>
-      </View>
-      {sub && (
-        <View className="flex-row items-center mt-1">
-          {/* `wood` marks the price as Wood, the same coin as the balance pill. */}
-          {wood && <WoodIcon size={14} style={{ marginRight: 3 }} />}
-          <AppText tone="muted" className="text-xs">
-            {sub}
-          </AppText>
+    <View
+      className={`flex-row items-center bg-accent rounded-chip py-2 border-[3px] border-card ${wood ? 'pl-1.5 pr-3' : 'px-3'}`}
+      style={{ boxShadow: '0px 4px 8px rgba(255, 138, 60, 0.3)' }}
+    >
+      {wood && (
+        // White chip, like the balance pill's: keeps the brown log readable on orange.
+        <View className="w-6 h-6 rounded-full bg-card items-center justify-center mr-1.5">
+          <WoodIcon size={18} />
         </View>
       )}
+      <AppText weight="heavy" tone="white" className="text-base">
+        {label}
+      </AppText>
     </View>
   );
 }
@@ -250,7 +250,7 @@ export function Meta({ icon, label, color }: { icon: FeatherName; label: string;
   return (
     <View className="flex-row items-center">
       <Feather name={icon} size={13} color={color ?? colors.accent.DEFAULT} />
-      <AppText tone="muted" className="text-xs ml-1">
+      <AppText tone="soft" className="text-xs ml-1">
         {label}
       </AppText>
     </View>
@@ -290,7 +290,7 @@ export function WoodPill({
   );
   if (!onPress) {
     return (
-      <View className={className} style={softShadow}>
+      <View className={className} style={cardShadow}>
         {content}
       </View>
     );
@@ -301,7 +301,7 @@ export function WoodPill({
       testID={testID}
       accessibilityLabel={accessibilityLabel}
       className={className}
-      surfaceStyle={softShadow}
+      surfaceStyle={cardShadow}
     >
       {content}
     </Tap>

@@ -56,7 +56,7 @@ export default function OnboardingGoal() {
             <AnimatedCounter value={goal} size={28} testID="goal-value" />
             <Round icon="plus" onPress={() => change(goal + STEP)} testID="goal-plus" />
           </View>
-          <AppText tone="muted" className="text-xs text-center mt-1.5" testID="goal-to-go">
+          <AppText tone="soft" className="text-xs text-center mt-1.5" testID="goal-to-go">
             {toGo > 0 ? `${formatNumber(toGo)} steps to go today` : 'Goal reached today!'}
           </AppText>
         </View>

@@ -25,7 +25,7 @@ import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 7;
+export const CACHE_VERSION = 8;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -49,6 +49,10 @@ export interface CachedData extends GameData {
   notifications: Notice[];
   /** Notifications read on this phone that the server hasn't confirmed yet (re-sent on connect). */
   notificationsReadPending: string[];
+  /** Day the "daily goal reached" moment last played, so it shows once per day. */
+  goalCelebratedDay: string | null;
+  /** The first-visit City hint ("tap an item, then the lawn") was dismissed or acted on. */
+  cityHintSeen: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -165,6 +169,9 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     haul: isObj(r.haul) ? { steps: count(r.haul.steps, 0), wood: count(r.haul.wood, 0) } : EMPTY_HAUL,
     notifications: sanitizeNotices(r.notifications),
     notificationsReadPending: sanitizeIds(r.notificationsReadPending),
+    goalCelebratedDay: isDay(r.goalCelebratedDay) ? r.goalCelebratedDay : null,
+    // Someone who has already built knows how: no first-visit hint for them.
+    cityHintSeen: bool(r.cityHintSeen, city.length > 0),
   };
 }
 
@@ -196,6 +203,8 @@ export function toCache(s: CachedData): CachedData {
     haul: s.haul,
     notifications: s.notifications,
     notificationsReadPending: s.notificationsReadPending,
+    goalCelebratedDay: s.goalCelebratedDay,
+    cityHintSeen: s.cityHintSeen,
   };
 }
 
@@ -220,7 +229,9 @@ export function toCache(s: CachedData): CachedData {
  *   `notifications` and `notificationsReadPending`, both empty until the next
  *   sync (sanitize fills them in).
  * - 7: pack-reveal chimes: adds the `soundOn` setting (on by default; sanitize
- *   fills it in). Current shape, `CachedData`.
+ *   fills it in).
+ * - 8: loop feedback: adds `goalCelebratedDay` (null) and `cityHintSeen`
+ *   (true for anyone who already built something). Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {
   let data = persisted;

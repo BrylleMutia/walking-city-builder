@@ -12,7 +12,7 @@ appId: host.exp.exponent
 
 # Sealed pack
 - extendedWaitUntil:
-    visible: ".*across the top edge.*"
+    visible: ".*along the top edge.*"
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: 03-pack-sealed
@@ -36,7 +36,7 @@ appId: host.exp.exponent
     end: 18%, 41%
     duration: 700
 - extendedWaitUntil:
-    visible: ".*across the top edge.*"
+    visible: ".*along the top edge.*"
     timeout: 5000
 - swipe:
     start: 20%, 29%
@@ -83,7 +83,9 @@ appId: host.exp.exponent
     timeout: 5000
 - waitForAnimationToEnd
 - takeScreenshot: 03-summary
-- assertVisible:
+# 300 starting Wood buys exactly one Cozy Downtown pack, so ~50 is left:
+# "Open another" is only offered while the player can afford one more.
+- assertNotVisible:
     id: open-another
 - tapOn:
     id: pack-done

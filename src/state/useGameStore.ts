@@ -47,9 +47,16 @@ export interface PendingPack {
   cards: PackCard[];
   /** Changes with every purchase, so the opening screen can remount per pack. */
   nonce: number;
+  /** What the pack changed in its set: first-time pulls, progress, set complete. */
+  news: G.PackNews;
 }
 
 export type BuyResult = { ok: true } | { ok: false; reason: BackendReason };
+/**
+ * A pack purchase. `delivered_late`: the answer was lost, but the server did
+ * charge it; the cards are already in the collection (no reveal to show).
+ */
+export type PackResult = { ok: true } | { ok: false; reason: BackendReason | 'delivered_late' };
 
 interface GameStore extends G.GameData, Settings {
   /** Not persisted. */
@@ -84,12 +91,25 @@ interface GameStore extends G.GameData, Settings {
   notifications: Notice[];
   /** Persisted: read on this phone, not yet confirmed by the server (re-sent on connect). */
   notificationsReadPending: string[];
+  /** Persisted: the day the "daily goal reached" moment last played. */
+  goalCelebratedDay: string | null;
+  /** Persisted: the first-visit City hint is done. */
+  cityHintSeen: boolean;
 
   /** Signs in (anonymously), uploads steps walked offline, then loads the server state. */
   connect: () => Promise<void>;
   addSteps: (n: number) => void;
   /** Raises today's steps to a total read from the phone; never lowers them. */
   raiseStepsToday: (total: number) => void;
+  /** Same for finished days (walked while the app was closed); sends the raised days to the server. */
+  raisePastDays: (days: { key: string; steps: number }[]) => void;
+  /**
+   * Not persisted. The phone's step service answered, but with no steps all
+   * week: most likely nothing on the phone records steps (Android: no Google
+   * Fit / Samsung Health), so the app says how to fix it.
+   */
+  stepSourceEmpty: boolean;
+  setStepSourceEmpty: (empty: boolean) => void;
   syncDay: () => void;
   /** Kept locally and re-sent on the next connect if the server can't be reached. */
   setGoal: (goal: number) => void;
@@ -110,7 +130,7 @@ interface GameStore extends G.GameData, Settings {
   /** Testing: shows the first-run flow again. */
   replayOnboarding: () => void;
   /** Buys a pack on the server (which pays, rolls and grants the cards). */
-  buyPack: (setId: string) => Promise<BuyResult>;
+  buyPack: (setId: string) => Promise<PackResult>;
   /** Optimistic: updates the city at once, then confirms with the server. */
   placeItem: (itemId: ItemId, x: number, y: number) => boolean;
   removeAt: (x: number, y: number) => boolean;
@@ -136,6 +156,10 @@ interface GameStore extends G.GameData, Settings {
   pauseLive: () => void;
   /** Closes the popup and starts a new haul. */
   dismissHaul: () => void;
+  /** The "daily goal reached" moment played today. */
+  markGoalCelebrated: () => void;
+  /** The first-visit City hint was acted on or closed. */
+  markCityHintSeen: () => void;
   /** Optimistic: marks one notification read at once, then tells the server (queued while offline). */
   markNotificationRead: (id: string) => void;
 }
@@ -427,6 +451,8 @@ export const useGameStore = create<GameStore>()(
         cityTiles: {},
         notifications: [],
         notificationsReadPending: [],
+        goalCelebratedDay: null,
+        cityHintSeen: false,
 
         connect: () => {
           connecting ??= (async () => {
@@ -482,6 +508,25 @@ export const useGameStore = create<GameStore>()(
           set((s) => G.raiseStepsToday(s, total, G.dayKey()));
           if (get().stepsToday > before) scheduleStepSync();
         },
+        raisePastDays: (days) => {
+          const { next, raised } = G.raisePastDays(get(), days);
+          if (raised.length === 0) return;
+          set(next);
+          // Offline, connect() sends recent days anyway (the server keeps the max per day).
+          if (get().cloud !== 'online') return;
+          void (async () => {
+            for (const d of raised) {
+              try {
+                await syncDayTotal(d.key, d.steps);
+              } catch (e) {
+                if (e instanceof BackendError && e.reason === 'offline') set({ cloud: 'offline' });
+                return;
+              }
+            }
+          })();
+        },
+        stepSourceEmpty: false,
+        setStepSourceEmpty: (stepSourceEmpty) => set({ stepSourceEmpty }),
         syncDay: () => set((s) => G.rollDay(s, G.dayKey())),
         setGoal: (goal) => {
           const next = Math.min(30000, Math.max(1000, goal));
@@ -559,6 +604,7 @@ export const useGameStore = create<GameStore>()(
             localGen++;
             const cards = toPackCards(res.cards);
             set((cur) => {
+              const news = G.packNews(cur.collection, cards, listing.set!);
               // Mirror what the server granted, so the city updates without a reload.
               const collection = { ...cur.collection };
               for (const c of cards) {
@@ -572,13 +618,20 @@ export const useGameStore = create<GameStore>()(
                 balance: res.balance,
                 collection,
                 packsOpened: cur.packsOpened + 1,
-                pendingPack: { setId, cards, nonce: (cur.pendingPack?.nonce ?? 0) + 1 },
+                pendingPack: { setId, cards, nonce: (cur.pendingPack?.nonce ?? 0) + 1, news },
               };
             });
             return { ok: true };
           } catch (e) {
             const reason = e instanceof BackendError ? e.reason : 'unknown';
-            if (reason === 'offline') set({ cloud: 'offline' });
+            if (reason === 'offline') {
+              // The request may have reached the server and only the answer got
+              // lost: ask the server, so Wood and cards match what it charged.
+              const before = get().packsOpened;
+              await refresh();
+              if (get().packsOpened > before) return { ok: false, reason: 'delivered_late' };
+              set({ cloud: 'offline' });
+            }
             if (reason === 'insufficient_wood') void refresh();
             return { ok: false, reason };
           } finally {
@@ -704,6 +757,8 @@ export const useGameStore = create<GameStore>()(
         },
 
         dismissHaul: () => set({ haul: G.EMPTY_HAUL, showHaul: false }),
+        markGoalCelebrated: () => set((cur) => ({ goalCelebratedDay: cur.dateKey })),
+        markCityHintSeen: () => set({ cityHintSeen: true }),
 
         markNotificationRead: (id) => {
           const cur = get();
@@ -734,6 +789,8 @@ export const useGameStore = create<GameStore>()(
               cityTiles: {},
               // The server re-arms the welcome; a queued read must not mark it again.
               notificationsReadPending: [],
+              // A fresh start earns the daily-goal moment again (and keeps test runs repeatable).
+              goalCelebratedDay: null,
             }));
             await refresh();
             return true;

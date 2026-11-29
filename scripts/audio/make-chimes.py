@@ -1,4 +1,5 @@
-"""Synthesise the pack-reveal chimes: assets/sounds/reveal-<rarity>.wav.
+"""Synthesise the pack sounds: the reveal chimes (assets/sounds/reveal-<rarity>.wav)
+and the wrapper tear (tear-grain-1..3.wav, tear-open.wav).
 
 Original sounds made from sine partials with simple envelopes (no samples, no
 third-party audio). Each rarity is one step richer than the last:
@@ -7,6 +8,10 @@ third-party audio). Each rarity is one step richer than the last:
   rare       three-note bell
   epic       four-note arpeggio with a shimmer
   legendary  arpeggio into a held major chord with sparkles
+
+The tear is granular: the app plays one short rip grain each time the tear line
+moves on under the finger (three variants, rotated), so the sound follows the
+drag's speed, and tear-open when the wrapper comes free.
 
 Run: python scripts/audio/make-chimes.py   (stdlib only; keep this file ASCII)
 """
@@ -69,6 +74,22 @@ def add_noise(buf, start, amp, decay, seed):
         buf[s0 + n] += amp * math.exp(-t / decay) * prev
 
 
+def add_crackle(buf, start, length, density, amp, bright, seed, decay_share=0.35):
+    """Paper fibres giving way: random tiny impulses over a faint noise bed,
+    smoothed by a one-pole lowpass (bright: 0 dull .. 1 crisp)."""
+    rnd = random.Random(seed)
+    s0 = int(start * RATE)
+    prev = 0.0
+    for n in range(int(min(len(buf) - s0, RATE * length))):
+        t = n / RATE
+        env = min(1.0, t / 0.003) * math.exp(-t / (length * decay_share))
+        x = (rnd.random() * 2 - 1) * 0.45
+        if rnd.random() < density:
+            x += (rnd.random() * 2 - 1) * 1.1
+        prev = prev * (1 - bright) + x * bright
+        buf[s0 + n] += amp * env * prev
+
+
 def add_sparkles(buf, start, span, count, amp, seed):
     rnd = random.Random(seed)
     for _ in range(count):
@@ -121,13 +142,38 @@ def legendary():
     return b
 
 
-# Peak level per file: commons stay quiet, the legendary is the loudest.
+# One rip grain: ~60 ms of crackle. Variants differ in seed, length and brightness
+# so a fast tear doesn't repeat one identical click.
+def tear_grain(seed, length, bright):
+    def make():
+        b = buffer(length + 0.01)
+        add_crackle(b, 0.0, length, 0.22, 1.0, bright, seed)
+        return b
+    return make
+
+
+def tear_open():
+    """The wrapper comes free: a last bright rip, a paper pop, a soft low thump."""
+    b = buffer(0.3)
+    add_crackle(b, 0.0, 0.11, 0.14, 0.8, 0.75, seed=21, decay_share=0.5)
+    add_noise(b, 0.085, 0.9, 0.012, seed=22)
+    # 160 Hz, not lower: phone speakers barely play anything under ~150 Hz.
+    add_tone(b, 0.085, 160.0, 0.5, 0.06, attack=0.002)
+    return b
+
+
+# Peak level per file: commons stay quiet, the legendary is the loudest; the tear
+# stays under the chimes so a fast rip never drowns out a reveal.
 SOUNDS = {
-    "common": (common, 0.35),
-    "uncommon": (uncommon, 0.55),
-    "rare": (rare, 0.7),
-    "epic": (epic, 0.8),
-    "legendary": (legendary, 0.9),
+    "reveal-common": (common, 0.35),
+    "reveal-uncommon": (uncommon, 0.55),
+    "reveal-rare": (rare, 0.7),
+    "reveal-epic": (epic, 0.8),
+    "reveal-legendary": (legendary, 0.9),
+    "tear-grain-1": (tear_grain(11, 0.055, 0.55), 0.4),
+    "tear-grain-2": (tear_grain(12, 0.065, 0.65), 0.4),
+    "tear-grain-3": (tear_grain(13, 0.06, 0.45), 0.4),
+    "tear-open": (tear_open, 0.6),
 }
 
 
@@ -138,7 +184,7 @@ def write(name, samples, peak):
     for i in range(fade):
         samples[-1 - i] *= i / fade
     frames = b"".join(struct.pack("<h", int(max(-1, min(1, v / top * peak)) * 32767)) for v in samples)
-    path = os.path.join(OUT, "reveal-%s.wav" % name)
+    path = os.path.join(OUT, "%s.wav" % name)
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)

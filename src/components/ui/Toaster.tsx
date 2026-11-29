@@ -9,7 +9,6 @@ import {
 } from "react-native-gesture-handler";
 import Animated, {
   Easing,
-  ZoomIn,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -21,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { haptic } from "../../lib/haptics";
+import { SPRING, popIn } from "../../theme/motion";
 import { cardShadow, colors } from "../../theme/tokens";
 import { AppText } from "./AppText";
 import { Tap } from "./Tap";
@@ -40,7 +40,6 @@ const GAP = 8;
 /** How far each older toast peeks out below the front one while stacked. */
 const PEEK = 10;
 const VISIBLE = 3;
-const SPRING = { stiffness: 320, damping: 26, mass: 0.8 } as const;
 const FLICK = 800;
 
 /** Mount once, at the root, above the navigator. Shows toasts from `toast()`. */
@@ -142,8 +141,8 @@ function ToastItem({
 
   // Follow the slot the stack gives us.
   useEffect(() => {
-    y.set(withSpring(offset, SPRING));
-    scale.set(withSpring(behind ? 1 - index * 0.05 : 1, SPRING));
+    y.set(withSpring(offset, SPRING.settle));
+    scale.set(withSpring(behind ? 1 - index * 0.05 : 1, SPRING.settle));
     content.set(withTiming(behind ? 0 : 1, { duration: 180 }));
     fade.set(withTiming(index >= VISIBLE ? 0 : 1, { duration: 180 }));
   }, [offset, index, behind, y, scale, content, fade]);
@@ -152,14 +151,14 @@ function ToastItem({
   useEffect(() => {
     const target = behind && frontHeight > 0 ? frontHeight : ownHeight;
     if (target > 0)
-      height.set(height.get() === 0 ? target : withSpring(target, SPRING));
+      height.set(height.get() === 0 ? target : withSpring(target, SPRING.settle));
   }, [behind, frontHeight, ownHeight, height]);
 
   // Enter on mount, exit when dismissed, and re-enter if re-shown mid-exit.
   useEffect(() => {
     if (!toast.closing) {
-      swipe.set(withSpring(0, SPRING));
-      enter.set(withSpring(1, SPRING));
+      swipe.set(withSpring(0, SPRING.settle));
+      enter.set(withSpring(1, SPRING.settle));
       return;
     }
     enter.set(
@@ -214,7 +213,7 @@ function ToastItem({
       const out =
         Math.abs(swipe.get()) > width * 0.35 || Math.abs(e.velocityX) > FLICK;
       if (!out) {
-        swipe.set(withSpring(0, SPRING));
+        swipe.set(withSpring(0, SPRING.settle));
         return;
       }
       const dir = Math.sign(swipe.get() || e.velocityX);
@@ -280,7 +279,7 @@ function ToastItem({
               </AppText>
               {toast.description ? (
                 <AppText
-                  tone="muted"
+                  tone="soft"
                   className="text-xs mt-0.5"
                   numberOfLines={3}
                 >
@@ -340,7 +339,7 @@ function StatusIcon({ type }: { type: ToastType }) {
   const s = STATUS[type];
   return (
     <Animated.View
-      entering={ZoomIn.springify().damping(12).stiffness(260)}
+      entering={popIn()}
       className="w-7 h-7 rounded-full items-center justify-center mr-3"
       style={{ backgroundColor: s.bg }}
     >

@@ -24,17 +24,17 @@ export type OnboardingScene =
 
 /** Intro slides: 3:4 portrait with the beaver. Setup/auth: ~1.25:1 landscape, objects only. */
 const ART: Record<OnboardingScene, number> = {
-  walk: require('../../../assets/onboarding-preview-1.png'),
-  collect: require('../../../assets/onboarding-preview-2.png'),
-  build: require('../../../assets/onboarding-preview-3.png'),
-  steps: require('../../../assets/onboarding/onboarding-count-steps-objects.png'),
-  goal: require('../../../assets/onboarding/onboarding-daily-goal-objects.png'),
-  name: require('../../../assets/onboarding/onboarding-profile-objects.png'),
-  save: require('../../../assets/onboarding/onboarding-save-city-objects.png'),
-  email: require('../../../assets/onboarding/onboarding-save-email-objects.png'),
+  walk: require('../../../assets/onboarding-preview-1.webp'),
+  collect: require('../../../assets/onboarding-preview-2.webp'),
+  build: require('../../../assets/onboarding-preview-3.webp'),
+  steps: require('../../../assets/onboarding/onboarding-count-steps-objects.webp'),
+  goal: require('../../../assets/onboarding/onboarding-daily-goal-objects.webp'),
+  name: require('../../../assets/onboarding/onboarding-profile-objects.webp'),
+  save: require('../../../assets/onboarding/onboarding-save-city-objects.webp'),
+  email: require('../../../assets/onboarding/onboarding-save-email-objects.webp'),
   // The code arrives by email, so this screen keeps the envelope from the step before.
-  code: require('../../../assets/onboarding/onboarding-save-email-objects.png'),
-  account: require('../../../assets/onboarding/onboarding-welcome-back-objects.png'),
+  code: require('../../../assets/onboarding/onboarding-save-email-objects.webp'),
+  account: require('../../../assets/onboarding/onboarding-welcome-back-objects.webp'),
 };
 
 /** Shown in the panel for the moment before its image decodes; close to each image's own sky. */

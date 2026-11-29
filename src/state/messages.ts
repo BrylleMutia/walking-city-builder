@@ -9,8 +9,10 @@ const BUY_ERRORS: Partial<Record<BackendReason, string>> = {
   set_not_available: 'This set is not available right now.',
 };
 
-export const buyErrorMessage = (reason: BackendReason) =>
-  BUY_ERRORS[reason] ?? 'Something went wrong. Please try again.';
+export const buyErrorMessage = (reason: BackendReason | 'delivered_late') =>
+  reason === 'delivered_late'
+    ? 'Your pack went through. Its cards are already in your collection.'
+    : (BUY_ERRORS[reason] ?? 'Something went wrong. Please try again.');
 
 /** Player-facing explanation for a failed city change (new, rename, delete). */
 const CITY_ERRORS: Partial<Record<BackendReason, string>> = {
@@ -18,7 +20,7 @@ const CITY_ERRORS: Partial<Record<BackendReason, string>> = {
   anonymous_disabled: 'Cities can’t be changed right now. Try again later.',
   not_configured: 'Cities can’t be changed in this build.',
   insufficient_wood: 'Not enough Wood yet: keep walking!',
-  city_limit: 'You have as many cities as you can have.',
+  city_limit: 'You’ve reached the most cities you can have (10).',
   last_city: 'You need at least one city.',
   city_not_found: 'That city is gone. Your list was refreshed.',
   invalid_name: 'City names are 1 to 24 characters.',

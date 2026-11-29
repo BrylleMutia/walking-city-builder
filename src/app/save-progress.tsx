@@ -76,7 +76,7 @@ export default function SaveProgress() {
       </View>
       {!accountEmail && (
         <View className="flex-row justify-center mt-4">
-          <AppText tone="muted" className="text-sm">
+          <AppText tone="soft" className="text-sm">
             Saved a city on another phone?{' '}
           </AppText>
           <Tap onPress={() => router.push('/account/sign-in')} haptics="tick" hitSlop={10} testID="save-sign-in">
@@ -87,11 +87,11 @@ export default function SaveProgress() {
         </View>
       )}
       {/* Not built yet: one quiet line instead of two disabled buttons above the real one. */}
-      <AppText tone="muted" className="text-xs text-center mt-4" testID="providers-soon">
+      <AppText tone="soft" className="text-xs text-center mt-4" testID="providers-soon">
         Apple and Google sign-in are coming soon.
       </AppText>
       {!fromProfile && (
-        <AppText tone="muted" className="text-xs text-center mt-4 mb-2">
+        <AppText tone="soft" className="text-xs text-center mt-4 mb-2">
           You can save your progress anytime from Profile.
         </AppText>
       )}
