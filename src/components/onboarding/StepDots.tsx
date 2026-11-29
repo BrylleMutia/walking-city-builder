@@ -19,7 +19,7 @@ export function StepDots({ step, of }: { step: number; of: number }) {
           }}
         />
       ))}
-      <AppText weight="strong" tone="muted" className="text-xs ml-1">
+      <AppText weight="strong" tone="soft" className="text-xs ml-1">
         Step {step} of {of}
       </AppText>
     </View>

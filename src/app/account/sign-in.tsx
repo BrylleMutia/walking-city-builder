@@ -78,7 +78,7 @@ export default function SignIn() {
           />
           {!onboarded && (
             <View className="flex-row justify-center mt-3.5">
-              <AppText tone="muted" className="text-sm">
+              <AppText tone="soft" className="text-sm">
                 New here?{' '}
               </AppText>
               <Tap onPress={() => router.back()} haptics="tick" hitSlop={10} testID="sign-in-new-player">
@@ -104,7 +104,7 @@ export default function SignIn() {
       {guestProgress ? <ReplaceWarning /> : null}
       <View className="flex-row items-center justify-center mt-5">
         <Feather name="lock" size={12} color={colors.muted} />
-        <AppText tone="muted" className="text-xs ml-1.5">
+        <AppText tone="soft" className="text-xs ml-1.5">
           You don’t need a password. Just enter the code we email you.
         </AppText>
       </View>

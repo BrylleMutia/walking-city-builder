@@ -47,8 +47,15 @@ export default function SetDetailScreen() {
 
   if (!listing) {
     return (
-      <View className="flex-1 bg-canvas items-center justify-center">
-        <AppText weight="strong">Set not found</AppText>
+      <View className="flex-1 bg-canvas items-center justify-center px-10">
+        <AppText weight="strong" className="text-base text-center">
+          This set isn’t in the shop any more
+        </AppText>
+        <PillButton
+          label="Back to the shop"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}
+          style={{ marginTop: 16, alignSelf: 'stretch' }}
+        />
       </View>
     );
   }
@@ -103,14 +110,14 @@ export default function SetDetailScreen() {
           <AppText weight="heavy" className="text-base">
             About this set
           </AppText>
-          <AppText tone="muted" className="text-sm mt-2 leading-6" numberOfLines={expanded ? undefined : 3}>
+          <AppText tone="soft" className="text-sm mt-2 leading-6" numberOfLines={expanded ? undefined : 3}>
             {listing.blurb}{' '}
             {live
               ? 'Each pack holds 5 cards. Every card is a street, prop or building for your city, and any card has a 10% chance to be foil.'
               : 'This set is still being built. Keep walking and save up Wood for it.'}
           </AppText>
           <Tap onPress={() => setExpanded((v) => !v)} haptics="tick" style={{ alignSelf: 'flex-start' }}>
-            <AppText weight="strong" tone="accent" className="text-sm mt-1">
+            <AppText weight="strong" tone="primary" className="text-sm mt-1">
               {expanded ? 'Show less' : 'Show more'}
             </AppText>
           </Tap>
@@ -122,7 +129,7 @@ export default function SetDetailScreen() {
               <AppText weight="heavy" className="text-base">
                 In this set
               </AppText>
-              <AppText tone="muted" className="text-xs">
+              <AppText tone="soft" className="text-xs">
                 {listing.set.items.filter((i) => (collection[i.id]?.count ?? 0) > 0).length} of{' '}
                 {listing.set.items.length} collected
               </AppText>
@@ -154,6 +161,7 @@ export default function SetDetailScreen() {
         <View onLayout={(e) => setOddsAnchor(e.nativeEvent.layout)}>
           <SquareButton
             icon="percent"
+            outline
             active={showOdds}
             testID="toggle-odds"
             onPress={() => setShowOdds((v) => !v)}
@@ -247,7 +255,7 @@ function ItemTile({ item, owned, poolSize }: { item: ItemDef; owned: number; poo
       </AppText>
       <View className="flex-row items-center mt-0.5">
         <View className="w-2 h-2 rounded-full mr-1" style={{ backgroundColor: c.main }} />
-        <AppText tone="muted" className="text-[10px]">
+        <AppText tone="soft" className="text-[10px]">
           {RARITY_LABEL[item.rarity]} · {chance < 1 ? chance.toFixed(1) : Math.round(chance)}%
         </AppText>
       </View>

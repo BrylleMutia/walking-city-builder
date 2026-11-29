@@ -82,7 +82,7 @@ export default function HomeScreen() {
           <Avatar size={52} variant={s.avatarId} />
         </View>
         <View className="flex-1 ml-3">
-          <AppText tone="muted" className="text-sm">
+          <AppText tone="soft" className="text-sm">
             Let’s do this!
           </AppText>
           <AppText weight="heavy" className="text-xl" numberOfLines={1} testID="home-name">
@@ -133,7 +133,7 @@ export default function HomeScreen() {
           </ProgressRing>
           <View className="flex-1 ml-3.5">
             <AnimatedCounter value={s.stepsToday} size={24} testID="steps-today" />
-            <AppText tone="muted" className="text-xs">
+            <AppText tone="soft" className="text-xs">
               {toGo > 0
                 ? `steps today · ${formatNumber(toGo)} to your goal`
                 : 'steps today · goal reached!'}

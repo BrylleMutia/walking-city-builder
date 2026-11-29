@@ -21,7 +21,7 @@ export default function ShopScreen() {
     <Screen>
       <View className="flex-row items-center justify-between">
         <View>
-          <AppText tone="muted" className="text-sm">
+          <AppText tone="soft" className="text-sm">
             Spend your Wood
           </AppText>
           <AppText weight="heavy" className="text-2xl">
@@ -75,7 +75,7 @@ export default function ShopScreen() {
         <AppText weight="strong" className="text-sm">
           How it works
         </AppText>
-        <AppText tone="muted" className="text-xs mt-1 leading-5">
+        <AppText tone="soft" className="text-xs mt-1 leading-5">
           Each step you walk has a 1 in 10 chance to turn up 1 Wood. Spend Wood on booster packs,
           then place what you pull in your city.
         </AppText>

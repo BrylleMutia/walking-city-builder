@@ -30,8 +30,8 @@ const CONTENT_OUT = FadeOut.duration(100);
  * a short walkthrough of the game loop and one suggested next step.
  */
 export default function NotificationsScreen() {
-  const { notifications, markRead } = useGameStore(
-    useShallow((s) => ({ notifications: s.notifications, markRead: s.markNotificationRead })),
+  const { notifications, markRead, cloud } = useGameStore(
+    useShallow((s) => ({ notifications: s.notifications, markRead: s.markNotificationRead, cloud: s.cloud })),
   );
   const [open, setOpen] = useState<string | null>(null);
   const unread = unreadCount(notifications);
@@ -49,14 +49,14 @@ export default function NotificationsScreen() {
           <AppText weight="heavy" className="text-2xl">
             Notifications
           </AppText>
-          <AppText tone="muted" className="text-sm" testID="notifications-unread">
+          <AppText tone="soft" className="text-sm" testID="notifications-unread">
             {unread === 0 ? 'You’re all caught up' : unread === 1 ? '1 new' : `${unread} new`}
           </AppText>
         </View>
       </View>
 
       {notifications.length === 0 ? (
-        <EmptyState />
+        <EmptyState loading={cloud === 'connecting'} />
       ) : (
         <View className="mt-6 gap-3">
           {notifications.map((n) => (
@@ -96,7 +96,7 @@ function NoticeCard({ notice, expanded, onToggle }: { notice: Notice; expanded: 
             </AppText>
             {unread && <View className="w-2.5 h-2.5 rounded-full bg-accent ml-2" testID="notice-unread-dot" />}
           </View>
-          <AppText tone="muted" className="text-xs mt-0.5">
+          <AppText tone="soft" className="text-xs mt-0.5">
             {timeAgo(notice.createdAt)}
           </AppText>
           {/* The welcome's body becomes the walkthrough when open; other kinds show it all. */}
@@ -213,7 +213,7 @@ function WelcomeGuide() {
               <AppText weight="strong" className="text-sm">
                 {i + 1}. {step.title}
               </AppText>
-              <AppText tone="muted" className="text-xs leading-4">
+              <AppText tone="soft" className="text-xs leading-4">
                 {step.body}
               </AppText>
             </View>
@@ -234,17 +234,18 @@ function WelcomeGuide() {
   );
 }
 
-function EmptyState() {
+/** Before the first sync the list is empty only because it hasn't loaded yet: say so instead of "nothing here". */
+function EmptyState({ loading }: { loading: boolean }) {
   return (
     <View className="items-center mt-24 px-6" testID="notifications-empty">
       <View className="w-20 h-20 rounded-full bg-accent-soft items-center justify-center">
-        <MaterialCommunityIcons name="bell-sleep-outline" size={38} color={colors.accent.dark} />
+        <MaterialCommunityIcons name={loading ? 'bell-ring-outline' : 'bell-sleep-outline'} size={38} color={colors.accent.dark} />
       </View>
       <AppText weight="heavy" className="text-lg mt-5">
-        No notifications yet
+        {loading ? 'Checking for news…' : 'No notifications yet'}
       </AppText>
-      <AppText tone="muted" className="text-sm text-center mt-1.5 leading-5">
-        We’ll let you know when something happens in your town.
+      <AppText tone="soft" className="text-sm text-center mt-1.5 leading-5">
+        {loading ? 'Your town’s news will be here in a moment.' : 'We’ll let you know when something happens in your town.'}
       </AppText>
     </View>
   );

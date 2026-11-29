@@ -21,7 +21,7 @@ appId: host.exp.exponent
 - tapOn:
     id: move-building
     retryTapIfNoChange: false
-- assertVisible: "Tap a lot to move its back corner there"
+- assertVisible: "Tap where it should go"
 - tapOn:
     point: 63%, 47%
     retryTapIfNoChange: false

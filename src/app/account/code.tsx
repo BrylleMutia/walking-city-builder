@@ -141,7 +141,7 @@ export default function AccountCode() {
 
       <View className="flex-row items-center justify-between mt-5 px-1">
         {wait > 0 ? (
-          <AppText tone="muted" className="text-sm">
+          <AppText tone="soft" className="text-sm">
             Resend code in {formatCountdown(wait)}
           </AppText>
         ) : (

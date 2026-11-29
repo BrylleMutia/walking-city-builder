@@ -93,7 +93,7 @@ export default function OpenPackScreen() {
       >
         <IconButton icon="x" onPress={close} accessibilityLabel="Close" testID="close-pack" />
         <View className="flex-1 items-center" pointerEvents="none">
-          <AppText tone="muted" className="text-xs">
+          <AppText tone="soft" className="text-xs">
             Booster pack
           </AppText>
           <AppText weight="heavy" className="text-lg">

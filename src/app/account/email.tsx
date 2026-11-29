@@ -50,7 +50,7 @@ export default function AccountEmail() {
     <SetupScreen
       scene="email"
       eyebrow={<StepDots step={1} of={2} />}
-      title="Save with your email"
+      title="Save progress with email"
       body={`We’ll email you a ${EMAIL_CODE_LENGTH}-digit code. Your steps, cards and city stay exactly as they are.`}
       testID="account-email"
       footer={
@@ -88,7 +88,7 @@ export default function AccountEmail() {
       ) : null}
       <View className="flex-row items-center justify-center mt-5">
         <Feather name="lock" size={12} color={colors.muted} />
-        <AppText tone="muted" className="text-xs ml-1.5">
+        <AppText tone="soft" className="text-xs ml-1.5">
           We’ll only email you about your account.
         </AppText>
       </View>

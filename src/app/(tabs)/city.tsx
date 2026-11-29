@@ -174,7 +174,7 @@ export default function CityScreen() {
           <Feather name="map-pin" size={20} color={colors.accent.DEFAULT} />
         </View>
         <View className="flex-1 ml-3">
-          <AppText tone="muted" className="text-xs">
+          <AppText tone="soft" className="text-xs">
             My city
           </AppText>
           {/* The town name is the switcher: every city, new ones, rename, delete. */}
@@ -228,11 +228,23 @@ export default function CityScreen() {
             />
           </Tap>
           <View className="h-px bg-line mx-2" />
-          <Tap onPress={() => map.current?.zoomBy(1.3)} testID="city-zoom-in" haptics="tick" className="w-11 h-11 items-center justify-center">
+          <Tap
+            onPress={() => map.current?.zoomBy(1.3)}
+            testID="city-zoom-in"
+            accessibilityLabel="Zoom in"
+            haptics="tick"
+            className="w-11 h-11 items-center justify-center"
+          >
             <Feather name="plus" size={20} color={colors.ink.DEFAULT} />
           </Tap>
           <View className="h-px bg-line mx-2" />
-          <Tap onPress={() => map.current?.zoomBy(1 / 1.3)} testID="city-zoom-out" haptics="tick" className="w-11 h-11 items-center justify-center">
+          <Tap
+            onPress={() => map.current?.zoomBy(1 / 1.3)}
+            testID="city-zoom-out"
+            accessibilityLabel="Zoom out"
+            haptics="tick"
+            className="w-11 h-11 items-center justify-center"
+          >
             <Feather name="minus" size={20} color={colors.ink.DEFAULT} />
           </Tap>
         </View>
@@ -262,10 +274,10 @@ export default function CityScreen() {
             <AppText weight="semi" className="text-xs">
               {sel?.kind === 'item'
                 ? footprintLabel(sel.itemId)
-                  ? `Tap a lot to build · needs ${footprintLabel(sel.itemId)}`
-                  : 'Tap an empty lot to build'
+                  ? `Tap the lawn to build · needs ${footprintLabel(sel.itemId)} free squares`
+                  : 'Tap an empty square to build'
                 : sel?.kind === 'moving'
-                  ? 'Tap a lot to move its back corner there'
+                  ? 'Tap where it should go'
                   : 'Hold and drag to move · same-size buildings swap'}
             </AppText>
           </Animated.View>
@@ -292,7 +304,7 @@ export default function CityScreen() {
                   <AppText weight="strong" className="text-base" numberOfLines={1}>
                     {focusItem.name}
                   </AppText>
-                  <AppText tone="muted" className="text-xs mt-0.5" numberOfLines={2}>
+                  <AppText tone="soft" className="text-xs mt-0.5" numberOfLines={2}>
                     {RARITY_LABEL[focusItem.rarity]} · {focusItem.flavor}
                   </AppText>
                   <View className="flex-row mt-2">
@@ -326,7 +338,7 @@ export default function CityScreen() {
                 <AppText weight="strong" className="text-base">
                   An empty lawn, for now
                 </AppText>
-                <AppText tone="muted" className="text-xs mt-0.5">
+                <AppText tone="soft" className="text-xs mt-0.5">
                   Open a booster pack to get your first buildings.
                 </AppText>
               </View>
@@ -398,7 +410,7 @@ function Chip({
   return (
     <Tap onPress={onPress} testID={testID} haptics="tick" className="flex-row items-center bg-accent-soft rounded-chip px-3 py-1.5">
       <Feather name={icon} size={13} color={colors.accent.DEFAULT} />
-      <AppText weight="strong" tone="accent" className="text-xs ml-1.5">
+      <AppText weight="strong" className="text-xs ml-1.5">
         {label}
       </AppText>
     </Tap>
