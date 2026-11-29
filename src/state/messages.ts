@@ -9,8 +9,10 @@ const BUY_ERRORS: Partial<Record<BackendReason, string>> = {
   set_not_available: 'This set is not available right now.',
 };
 
-export const buyErrorMessage = (reason: BackendReason) =>
-  BUY_ERRORS[reason] ?? 'Something went wrong. Please try again.';
+export const buyErrorMessage = (reason: BackendReason | 'delivered_late') =>
+  reason === 'delivered_late'
+    ? 'Your pack went through. Its cards are already in your collection.'
+    : (BUY_ERRORS[reason] ?? 'Something went wrong. Please try again.');
 
 /** Player-facing explanation for a failed city change (new, rename, delete). */
 const CITY_ERRORS: Partial<Record<BackendReason, string>> = {

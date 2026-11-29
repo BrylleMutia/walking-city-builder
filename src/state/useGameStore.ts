@@ -50,6 +50,11 @@ export interface PendingPack {
 }
 
 export type BuyResult = { ok: true } | { ok: false; reason: BackendReason };
+/**
+ * A pack purchase. `delivered_late`: the answer was lost, but the server did
+ * charge it; the cards are already in the collection (no reveal to show).
+ */
+export type PackResult = { ok: true } | { ok: false; reason: BackendReason | 'delivered_late' };
 
 interface GameStore extends G.GameData, Settings {
   /** Not persisted. */
@@ -110,7 +115,7 @@ interface GameStore extends G.GameData, Settings {
   /** Testing: shows the first-run flow again. */
   replayOnboarding: () => void;
   /** Buys a pack on the server (which pays, rolls and grants the cards). */
-  buyPack: (setId: string) => Promise<BuyResult>;
+  buyPack: (setId: string) => Promise<PackResult>;
   /** Optimistic: updates the city at once, then confirms with the server. */
   placeItem: (itemId: ItemId, x: number, y: number) => boolean;
   removeAt: (x: number, y: number) => boolean;
@@ -578,7 +583,14 @@ export const useGameStore = create<GameStore>()(
             return { ok: true };
           } catch (e) {
             const reason = e instanceof BackendError ? e.reason : 'unknown';
-            if (reason === 'offline') set({ cloud: 'offline' });
+            if (reason === 'offline') {
+              // The request may have reached the server and only the answer got
+              // lost: ask the server, so Wood and cards match what it charged.
+              const before = get().packsOpened;
+              await refresh();
+              if (get().packsOpened > before) return { ok: false, reason: 'delivered_late' };
+              set({ cloud: 'offline' });
+            }
             if (reason === 'insufficient_wood') void refresh();
             return { ok: false, reason };
           } finally {

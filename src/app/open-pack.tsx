@@ -73,7 +73,9 @@ export default function OpenPackScreen() {
             canAfford
               ? async () => {
                   const result = await buyPack(listing.id);
-                  if (!result.ok) {
+                  if (!result.ok && result.reason === 'delivered_late') {
+                    toast.success('Pack bought', { id: 'buy-error', description: buyErrorMessage(result.reason) });
+                  } else if (!result.ok) {
                     toast.error('Couldn’t open another', {
                       id: 'buy-error',
                       description: buyErrorMessage(result.reason),

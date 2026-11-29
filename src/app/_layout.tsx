@@ -22,6 +22,9 @@ import { colors } from '../theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+/** A screen that throws while rendering shows a "Try again" screen instead of closing the app. */
+export { CrashScreen as ErrorBoundary } from '../components/ui/CrashScreen';
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_500Medium,
@@ -69,8 +72,6 @@ export default function RootLayout() {
             name="open-pack"
             options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
           />
-          <Stack.Screen name="dev/components" />
-          <Stack.Screen name="dev/signup/[variant]" options={{ contentStyle: { backgroundColor: colors.card } }} />
           <Stack.Screen name="edit-name" options={{ contentStyle: { backgroundColor: colors.card } }} />
           {/* The bell on Home. */}
           <Stack.Screen name="notifications" />
@@ -85,6 +86,11 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.canvas },
             }}
           />
+        </Stack.Protected>
+        {/* Developer screens (Profile → Testing): dev builds only. */}
+        <Stack.Protected guard={onboarded && __DEV__}>
+          <Stack.Screen name="dev/components" />
+          <Stack.Screen name="dev/signup/[variant]" options={{ contentStyle: { backgroundColor: colors.card } }} />
         </Stack.Protected>
         {/* Last step of onboarding, and reachable from Profile later. */}
         <Stack.Screen name="save-progress" options={{ contentStyle: { backgroundColor: colors.card } }} />

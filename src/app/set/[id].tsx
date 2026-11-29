@@ -73,6 +73,8 @@ export default function SetDetailScreen() {
     setBuying(false);
     if (result.ok) {
       router.push('/open-pack');
+    } else if (result.reason === 'delivered_late') {
+      toast.success('Pack bought', { id: 'buy-error', description: buyErrorMessage(result.reason) });
     } else {
       // Same id: tapping Buy again updates the toast instead of stacking copies.
       toast.error('Couldn’t buy pack', { id: 'buy-error', description: buyErrorMessage(result.reason) });

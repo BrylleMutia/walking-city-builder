@@ -1,6 +1,6 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -11,6 +11,9 @@ import { Card, PillButton, type FeatherName } from '../../components/ui/kit';
 import { Tap } from '../../components/ui/Tap';
 import { useGameStore } from '../../state/useGameStore';
 import { colors } from '../../theme/tokens';
+
+/** How long Continue waits for the step-sensor check before it lets the player go on anyway. */
+const CHECK_TIMEOUT_MS = 5000;
 
 /**
  * First useful action: see today's steps. "Count my steps" starts the step
@@ -29,6 +32,15 @@ export default function OnboardingSteps() {
     })),
   );
   const next = () => router.push('/onboarding/goal');
+
+  // Continue waits for the sensor check, but never for long: a check that
+  // hangs (no answer from the step service) must not trap a new player here.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!s.requested || s.sensor !== 'checking') return;
+    const t = setTimeout(() => setWaited(true), CHECK_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [s.requested, s.sensor]);
 
   if (!s.requested) {
     return (
@@ -53,14 +65,19 @@ export default function OnboardingSteps() {
         s.sensor === 'live'
           ? 'Counting with your phone. Keep walking and watch it climb.'
           : s.sensor === 'denied'
-            ? 'No problem. You can turn step counting on later in Settings.'
+            ? 'No problem. You can allow step counting later in your phone’s settings.'
             : s.sensor === 'checking'
-              ? 'Looking for your step sensor…'
-              : 'This phone can’t share its step data in this version of the app, so take a test walk instead.'
+              ? 'Looking for your step counter…'
+              : 'We couldn’t read steps on this phone yet. You can still look around, and your steps will count once step tracking is on.'
       }
       testID="onboarding-steps"
       footer={
-        <PillButton label="Continue" onPress={next} disabled={s.sensor === 'checking'} testID="steps-continue" />
+        <PillButton
+          label="Continue"
+          onPress={next}
+          disabled={s.sensor === 'checking' && !waited}
+          testID="steps-continue"
+        />
       }
     >
       <Card className="p-5 items-center">
@@ -70,10 +87,11 @@ export default function OnboardingSteps() {
           </View>
           <AnimatedCounter value={s.stepsToday} size={40} testID="onboarding-steps-today" />
         </View>
-        <AppText tone="muted" className="text-sm mt-1">
+        <AppText tone="soft" className="text-sm mt-1">
           steps today
         </AppText>
-        {(s.sensor === 'unavailable' || s.sensor === 'denied') && (
+        {/* Simulated steps: dev builds only (Expo Go on Android can't read steps). */}
+        {__DEV__ && (s.sensor === 'unavailable' || s.sensor === 'denied') && (
           <Tap
             onPress={() => s.addSteps(500)}
             haptics="medium"
