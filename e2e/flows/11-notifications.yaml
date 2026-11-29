@@ -1,6 +1,6 @@
 # The bell on Home: a fresh (or reset) player has one unread welcome; opening
 # it shows the walkthrough and marks it read, and the dot goes away.
-# Runs right after 00-reset (reset re-arms the welcome, 400 Wood, no packs).
+# Runs right after 00-reset (reset re-arms the welcome, 300 Wood, no packs).
 appId: host.exp.exponent
 ---
 - tapOn:

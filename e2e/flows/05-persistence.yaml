@@ -23,10 +23,10 @@ appId: host.exp.exponent
     text: "500"
 - tapOn:
     id: tab-shop
-# 400 + ~50 Wood from 02, minus a 200-Wood pack in 03.
+# 300 + ~50 Wood from 02, minus a 300-Wood pack in 03.
 - assertVisible:
     id: wood-balance
-    text: "2[0-9][0-9]"
+    text: "[0-9][0-9]?"
 - tapOn:
     id: tab-city
 - assertVisible: "[1-6] of 256 lots built"

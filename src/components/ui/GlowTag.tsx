@@ -1,0 +1,110 @@
+import { Feather } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { colors } from '../../theme/tokens';
+import { AppText } from './AppText';
+
+const VARIANTS = {
+  new: { label: 'NEW', color: colors.accent.DEFAULT, icon: null },
+  completed: { label: 'COMPLETED', color: colors.primary.DEFAULT, icon: 'check' as const },
+} as const;
+
+/** One breath of the halo, as on the notification bell's dot. */
+const GLOW_MS = 1600;
+/** The sheen crosses the chip, then rests before the next pass. */
+const SHEEN_MS = 750;
+const SHEEN_REST_MS = 2600;
+const SHEEN_W = 14;
+const H = 22;
+
+export interface GlowTagProps {
+  variant: keyof typeof VARIANTS;
+  testID?: string;
+}
+
+/**
+ * A small label chip that catches the eye on artwork: a halo in its own colour breathes out
+ * of it and a light sheen sweeps across every few seconds. `new` is orange, `completed` green
+ * with a tick. Reduced motion keeps a still halo and drops the sheen.
+ */
+export function GlowTag({ variant, testID }: GlowTagProps) {
+  const v = VARIANTS[variant];
+  const reduceMotion = useReducedMotion();
+  const breath = useSharedValue(0);
+  const sheen = useSharedValue(0);
+  const [w, setW] = useState(0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      cancelAnimation(breath);
+      cancelAnimation(sheen);
+      return;
+    }
+    breath.set(withRepeat(withTiming(1, { duration: GLOW_MS, easing: Easing.out(Easing.quad) }), -1, false));
+    sheen.set(
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: SHEEN_MS, easing: Easing.inOut(Easing.quad) }),
+          withDelay(SHEEN_REST_MS, withTiming(0, { duration: 0 })),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => {
+      cancelAnimation(breath);
+      cancelAnimation(sheen);
+    };
+  }, [reduceMotion, breath, sheen]);
+
+  const haloStyle = useAnimatedStyle(() =>
+    reduceMotion
+      ? { opacity: 0.3, transform: [{ scaleX: 1.12 }, { scaleY: 1.3 }] }
+      : {
+          opacity: 0.55 * (1 - breath.value),
+          // A pill grows more in height than width, so the halo reads as an even ring.
+          transform: [{ scaleX: 1 + breath.value * 0.25 }, { scaleY: 1 + breath.value * 0.9 }],
+        },
+  );
+  const sheenStyle = useAnimatedStyle(() => ({
+    opacity: reduceMotion ? 0 : 1,
+    transform: [{ translateX: -SHEEN_W * 2 + sheen.value * (w + SHEEN_W * 3) }, { skewX: '-20deg' }],
+  }));
+
+  return (
+    <View testID={testID} accessible accessibilityLabel={variant === 'new' ? 'New' : 'Completed'}>
+      <Animated.View
+        pointerEvents="none"
+        className="absolute inset-0 rounded-full"
+        style={[{ backgroundColor: v.color }, haloStyle]}
+      />
+      <View
+        className="flex-row items-center rounded-full overflow-hidden px-2.5"
+        style={{ height: H, backgroundColor: v.color, gap: 3 }}
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      >
+        {v.icon && <Feather name={v.icon} size={11} color={colors.card} />}
+        <AppText weight="heavy" tone="white" className="text-[10px]" style={{ letterSpacing: 0.8 }}>
+          {v.label}
+        </AppText>
+        <Animated.View
+          pointerEvents="none"
+          className="absolute top-0 bottom-0 left-0"
+          style={[{ width: SHEEN_W, backgroundColor: colors.card + '73' }, sheenStyle]}
+        />
+      </View>
+    </View>
+  );
+}

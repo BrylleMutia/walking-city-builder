@@ -83,7 +83,9 @@ appId: host.exp.exponent
     timeout: 5000
 - waitForAnimationToEnd
 - takeScreenshot: 03-summary
-- assertVisible:
+# 300 starting Wood buys exactly one Cozy Downtown pack, so ~50 is left:
+# "Open another" is only offered while the player can afford one more.
+- assertNotVisible:
     id: open-another
 - tapOn:
     id: pack-done

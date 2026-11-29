@@ -1,6 +1,6 @@
 import { cellsOf, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
 import { DEFAULT_AVATAR, type AvatarId } from '../data/avatars';
-import type { ItemId } from '../data/sets/types';
+import type { CardSet, ItemId } from '../data/sets/types';
 
 /** Pure game rules. No React, no storage: easy to test and to reason about. */
 
@@ -66,8 +66,8 @@ export const CITY_PRICE_STEP = 1000;
 export const MAX_CITIES = 10;
 /** Same bound as the server's `cities.name`. */
 export const CITY_NAME_MAX = 24;
-/** Must match the server's `game_config.starting_balance` (two Cozy Downtown packs). */
-export const STARTING_WOOD = 400;
+/** Must match the server's `game_config.starting_balance` (exactly one Cozy Downtown pack). */
+export const STARTING_WOOD = 300;
 /** Must match the server's `game_config.wood_drop_chance`; used only for "about N steps to go" hints. */
 export const WOOD_DROP_CHANCE = 0.1;
 export const DEFAULT_GOAL = 8000;
@@ -455,6 +455,16 @@ export function streak(s: DayData, today: Date): number {
 
 export function uniqueOwned(s: Pick<GameData, 'collection'>): number {
   return Object.values(s.collection).filter((o) => o && o.count > 0).length;
+}
+
+/** Distinct items of `set` the player owns at least one card of ("8 of 13 collected"). */
+export function collectedCount(s: Pick<GameData, 'collection'>, set: Pick<CardSet, 'items'>): number {
+  return set.items.filter((i) => (s.collection[i.id]?.count ?? 0) > 0).length;
+}
+
+/** Every item of the set owned: the Shop banner and set page show a "Completed" tag. */
+export function isSetComplete(s: Pick<GameData, 'collection'>, set: Pick<CardSet, 'items'>): boolean {
+  return set.items.length > 0 && collectedCount(s, set) === set.items.length;
 }
 
 export function foilsOwned(s: Pick<GameData, 'collection'>): number {

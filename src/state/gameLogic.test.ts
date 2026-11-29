@@ -10,6 +10,8 @@ import {
   cityDisplayName,
   cityPrice,
   cleanCityName,
+  collectedCount,
+  isSetComplete,
   lotsCovered,
   switchCity,
   addToHaul,
@@ -157,6 +159,21 @@ describe('collection and city', () => {
     expect(owned.collection.bakery).toEqual({ count: 2, foil: 1 });
     expect(uniqueOwned(owned)).toBe(2);
     expect(owned.packsOpened).toBe(1);
+  });
+
+  it('knows when a set is complete', () => {
+    const set = { items: [{ id: 'bakery' }, { id: 'lamp-post' }, { id: 'bookshop' }] } as unknown as Parameters<
+      typeof isSetComplete
+    >[1];
+    expect(collectedCount(initialData(), set)).toBe(0);
+    expect(isSetComplete(initialData(), set)).toBe(false);
+    expect(collectedCount(owned, set)).toBe(2);
+    expect(isSetComplete(owned, set)).toBe(false);
+    const all = addCards(owned, [card('bookshop')]);
+    expect(isSetComplete(all, set)).toBe(true);
+    // An entry left at 0 (every copy traded away) doesn't count as owned.
+    expect(isSetComplete({ collection: { ...all.collection, bookshop: { count: 0, foil: 0 } } }, set)).toBe(false);
+    expect(isSetComplete(all, { items: [] })).toBe(false);
   });
 
   it('places only what is owned, on free lots inside the grid', () => {
