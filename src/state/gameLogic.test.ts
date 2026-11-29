@@ -39,6 +39,7 @@ import {
   uniqueOwned,
   walkGraph,
   goalCelebrationDue,
+  raisePastDays,
   notInTown,
   packNews,
   packProgress,
@@ -565,5 +566,27 @@ describe('loop feedback (badge, pack summary, goal, next pack)', () => {
   it('tracks progress toward the next pack', () => {
     expect(packProgress(150, 300)).toEqual({ ready: false, pct: 0.5, stepsToGo: 1500 });
     expect(packProgress(450, 300)).toEqual({ ready: true, pct: 1, stepsToGo: 0 });
+  });
+});
+
+describe('raisePastDays (steps walked while the app was closed)', () => {
+  const s = { ...initialData('2026-11-29'), history: { '2026-11-27': 4000 }, lifetimeSteps: 4000 };
+
+  it('raises finished days, never lowers them, and leaves today alone', () => {
+    const { next, raised } = raisePastDays(s, [
+      { key: '2026-11-27', steps: 3000 }, // lower: kept at 4,000
+      { key: '2026-11-28', steps: 6500.7 },
+      { key: '2026-11-29', steps: 900 }, // today: raiseStepsToday's job
+    ]);
+    expect(next.history).toEqual({ '2026-11-27': 4000, '2026-11-28': 6500 });
+    expect(next.lifetimeSteps).toBe(10500);
+    expect(next.stepsToday).toBe(0);
+    expect(raised).toEqual([{ key: '2026-11-28', steps: 6500 }]);
+  });
+
+  it('returns the same state when nothing goes up', () => {
+    const { next, raised } = raisePastDays(s, [{ key: '2026-11-27', steps: 4000 }]);
+    expect(next).toBe(s);
+    expect(raised).toEqual([]);
   });
 });

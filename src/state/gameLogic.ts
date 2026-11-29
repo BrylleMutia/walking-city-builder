@@ -154,6 +154,35 @@ export function raiseStepsToday<T extends GameData>(s: T, total: number, today: 
   return addSteps(rolled, Math.floor(total) - rolled.stepsToday, today);
 }
 
+/** How many finished days the phone's own step history is read back for (the server accepts a week). */
+export const BACKFILL_DAYS = 7;
+
+/**
+ * Raises finished days to totals the phone reports (steps walked while the
+ * app was closed, before midnight). Like `raiseStepsToday` it never lowers a
+ * day, and today is left to `raiseStepsToday`. Returns the days that went up,
+ * for the server.
+ */
+export function raisePastDays<T extends GameData>(
+  s: T,
+  days: readonly { key: string; steps: number }[],
+): { next: T; raised: { key: string; steps: number }[] } {
+  const history = { ...s.history };
+  const raised: { key: string; steps: number }[] = [];
+  let added = 0;
+  for (const d of days) {
+    if (!Number.isFinite(d.steps) || d.key >= s.dateKey) continue;
+    const steps = Math.floor(d.steps);
+    const had = history[d.key] ?? 0;
+    if (steps <= had) continue;
+    history[d.key] = steps;
+    added += steps - had;
+    raised.push({ key: d.key, steps });
+  }
+  if (raised.length === 0) return { next: s, raised };
+  return { next: { ...s, history, lifetimeSteps: s.lifetimeSteps + added }, raised };
+}
+
 /**
  * Steps and Wood credited by the server since the "your walk paid off" popup
  * last showed. It adds up across opens until it reaches HAUL_MIN_STEPS.

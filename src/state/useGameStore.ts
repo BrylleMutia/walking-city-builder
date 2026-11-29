@@ -101,6 +101,15 @@ interface GameStore extends G.GameData, Settings {
   addSteps: (n: number) => void;
   /** Raises today's steps to a total read from the phone; never lowers them. */
   raiseStepsToday: (total: number) => void;
+  /** Same for finished days (walked while the app was closed); sends the raised days to the server. */
+  raisePastDays: (days: { key: string; steps: number }[]) => void;
+  /**
+   * Not persisted. The phone's step service answered, but with no steps all
+   * week: most likely nothing on the phone records steps (Android: no Google
+   * Fit / Samsung Health), so the app says how to fix it.
+   */
+  stepSourceEmpty: boolean;
+  setStepSourceEmpty: (empty: boolean) => void;
   syncDay: () => void;
   /** Kept locally and re-sent on the next connect if the server can't be reached. */
   setGoal: (goal: number) => void;
@@ -499,6 +508,25 @@ export const useGameStore = create<GameStore>()(
           set((s) => G.raiseStepsToday(s, total, G.dayKey()));
           if (get().stepsToday > before) scheduleStepSync();
         },
+        raisePastDays: (days) => {
+          const { next, raised } = G.raisePastDays(get(), days);
+          if (raised.length === 0) return;
+          set(next);
+          // Offline, connect() sends recent days anyway (the server keeps the max per day).
+          if (get().cloud !== 'online') return;
+          void (async () => {
+            for (const d of raised) {
+              try {
+                await syncDayTotal(d.key, d.steps);
+              } catch (e) {
+                if (e instanceof BackendError && e.reason === 'offline') set({ cloud: 'offline' });
+                return;
+              }
+            }
+          })();
+        },
+        stepSourceEmpty: false,
+        setStepSourceEmpty: (stepSourceEmpty) => set({ stepSourceEmpty }),
         syncDay: () => set((s) => G.rollDay(s, G.dayKey())),
         setGoal: (goal) => {
           const next = Math.min(30000, Math.max(1000, goal));
