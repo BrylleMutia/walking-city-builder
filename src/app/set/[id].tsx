@@ -95,7 +95,7 @@ export default function SetDetailScreen() {
             </View>
           </Card>
           <View className="pt-6">
-            <PriceTag label={live ? formatNumber(listing.price) : 'Soon'} sub={live ? 'Wood / pack' : undefined} wood />
+            <PriceTag label={live ? formatNumber(listing.price) : 'Soon'} wood={live} />
           </View>
         </View>
 

@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
-  LinearTransition,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -11,6 +10,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { LAYOUT } from "../../theme/motion";
 import { colors, fonts } from "../../theme/tokens";
 import { digitColumns } from "./counterDigits";
 
@@ -35,7 +35,6 @@ const TONE = {
 
 /** A column spins at most this many faces per change, so a +5,000 jump doesn't blur. */
 const MAX_SPIN = 20;
-const LAYOUT = LinearTransition.springify().damping(18).stiffness(220);
 
 export interface AnimatedCounterProps {
   value: number;
@@ -186,6 +185,7 @@ function DigitWheel({
         from + Math.sign(diff) * (Math.floor(Math.abs(diff) / 10) - 1) * 10,
       );
     }
+    // The odometer wheel's own roll (already calm); layout changes use theme/motion's LAYOUT.
     pos.set(withSpring(target, { duration, dampingRatio: 0.78 }));
   }, [target, duration, pos]);
 

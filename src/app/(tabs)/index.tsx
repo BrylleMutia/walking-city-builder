@@ -25,7 +25,7 @@ import { SET_LISTINGS } from '../../data/sets';
 import { recentDays, streak } from '../../state/gameLogic';
 import { unreadCount } from '../../state/notifications';
 import { useGameStore } from '../../state/useGameStore';
-import { colors, softShadow } from '../../theme/tokens';
+import { colors } from '../../theme/tokens';
 
 // Rough averages, good enough for a friendly dashboard.
 const KM_PER_STEP = 0.000762;
@@ -125,7 +125,7 @@ export default function HomeScreen() {
         <View className="absolute inset-0" pointerEvents="none">
           <HomeHeroArt width={heroW} />
         </View>
-        <Card className="absolute left-3 right-3 bottom-3 p-4 rounded-tile flex-row items-center" style={softShadow}>
+        <Card className="absolute left-3 right-3 bottom-3 p-4 rounded-tile flex-row items-center">
           <ProgressRing size={62} stroke={8} progress={pct}>
             <AppText weight="heavy" className="text-xs">
               {Math.min(999, Math.round(pct * 100))}%

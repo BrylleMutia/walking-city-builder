@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -26,6 +26,7 @@ import {
   type CitySummary,
 } from '../state/gameLogic';
 import { useGameStore } from '../state/useGameStore';
+import { LAYOUT } from '../theme/motion';
 import { colors, fonts } from '../theme/tokens';
 
 const MAP_W = 88;
@@ -122,7 +123,7 @@ export default function CitiesSheet() {
           const lots = isActive ? lotsCovered(s.city) : c.lots;
           const tiles = isActive ? s.city : (s.cityTiles[c.id] ?? (c.lots === 0 ? [] : null));
           return (
-            <Animated.View key={c.id} entering={FadeIn.duration(200)} layout={LinearTransition.springify()}>
+            <Animated.View key={c.id} entering={FadeIn.duration(200)} layout={LAYOUT}>
               <Tap onPress={() => pick(c.id)} testID={`city-row-${i}`} haptics="tick" accessibilityLabel={`${name}, ${lots} lots built`}>
                 <Card className={`p-2.5 flex-row items-center border-2 ${isActive ? 'border-primary' : 'border-card'}`}>
                   <View className="rounded-tile bg-mint-soft items-center justify-center" style={{ width: MAP_W + 8, height: MAP_H + 8 }}>

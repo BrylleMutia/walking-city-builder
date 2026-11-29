@@ -16,6 +16,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { haptic } from '../../lib/haptics';
 import { useGameStore } from '../../state/useGameStore';
+import { SPRING } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { AnimatedCounter } from '../ui/AnimatedCounter';
 import { AppText } from '../ui/AppText';
@@ -93,8 +94,8 @@ function HaulCard({ onClose }: { onClose: () => void }) {
   const burst = useSharedValue(0);
 
   useEffect(() => {
-    card.set(withSpring(1, { damping: 14, stiffness: 180 }));
-    icon.set(withDelay(160, withSpring(1, { damping: 7, stiffness: 220 })));
+    card.set(withSpring(1, SPRING.settle));
+    icon.set(withDelay(160, withSpring(1, SPRING.pop)));
     burst.set(withDelay(220, withTiming(1, { duration: 900, easing: Easing.linear })));
     haptic.success();
     // The odometer rolls up from 0 once the card has landed.
@@ -118,7 +119,8 @@ function HaulCard({ onClose }: { onClose: () => void }) {
     transform: [{ scale: 0.85 + 0.15 * card.value }, { translateY: (1 - card.value) * 24 }],
   }));
   const iconStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: icon.value }, { rotate: `${(1 - icon.value) * -40}deg` }],
+    opacity: Math.min(1, icon.value * 2),
+    transform: [{ scale: 0.6 + 0.4 * icon.value }, { rotate: `${(1 - icon.value) * -15}deg` }],
   }));
 
   const chips = useMemo(() => SEEDS.map((s, i) => <Chip key={i} t={burst} seed={s} />), [burst]);

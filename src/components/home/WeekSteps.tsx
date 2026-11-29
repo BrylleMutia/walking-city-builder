@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { weekSummary } from '../../state/gameLogic';
-import { colors, softShadow } from '../../theme/tokens';
+import { cardShadow, colors } from '../../theme/tokens';
 import { AnimatedCounter } from '../ui/AnimatedCounter';
 import { AppText } from '../ui/AppText';
 import { formatNumber } from '../ui/kit';
@@ -33,7 +33,7 @@ export function WeekRings({ week, goal, testID }: Props) {
       accessible
       accessibilityLabel={`This week: ${formatNumber(sum.total)} steps, ${sum.goalsHit} of ${week.length} goals reached`}
       className="bg-card rounded-card p-4"
-      style={softShadow}
+      style={cardShadow}
     >
       <View className="flex-row items-end justify-between">
         <View>
@@ -60,7 +60,7 @@ export function WeekRings({ week, goal, testID }: Props) {
               <View key={d.key} className="items-center" style={{ width: size }}>
                 <ProgressRing
                   size={size}
-                  stroke={Math.max(4, Math.round(size * 0.13))}
+                  stroke={Math.max(3, Math.round(size * 0.09))}
                   progress={d.steps / goal}
                   color={met ? colors.primary.dark : colors.primary.DEFAULT}
                   track={colors.primary.soft}

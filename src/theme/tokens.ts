@@ -9,24 +9,19 @@ export const colors = tokens.colors;
 export const radius = tokens.radius;
 export const fonts = tokens.fonts;
 
-/** Soft, green-tinted drop shadow used by every floating white surface. */
+/**
+ * The default shadow for every floating white surface (cards, pills, inputs, popovers, toasts).
+ * Subtle on purpose: a light green-tinted lift, not a grey halo. See DESIGN.md → Elevation.
+ *
+ * `boxShadow` only: it blurs and tints the same on Android and iOS. Don't add
+ * `elevation` / `shadowOpacity`: Android ignores opacity and radius and draws a fixed,
+ * much heavier grey shadow from `elevation`.
+ */
 export const cardShadow = {
-  shadowColor: '#1B7A5A',
-  shadowOpacity: 0.12,
-  shadowRadius: 18,
-  shadowOffset: { width: 0, height: 8 },
-  elevation: 4,
+  boxShadow: '0px 3px 12px rgba(27, 122, 90, 0.08)',
 } as const;
 
-/**
- * A lighter version of `cardShadow` for surfaces that sit close together (the Home cards,
- * the Wood pill, the notification bell).
- * `boxShadow` blurs the same on Android and iOS, unlike `elevation`, which ignores opacity
- * and radius. The old props are zeroed so this can override `cardShadow` (e.g. on `Card`)
- * without drawing two shadows.
- */
-export const softShadow = {
-  shadowOpacity: 0,
-  elevation: 0,
-  boxShadow: '0px 3px 12px rgba(27, 122, 90, 0.08)',
+/** `cardShadow` for surfaces pinned to the bottom edge (the tab bar): it casts upwards. */
+export const barShadow = {
+  boxShadow: '0px -3px 12px rgba(27, 122, 90, 0.06)',
 } as const;

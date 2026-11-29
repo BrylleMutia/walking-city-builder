@@ -3,9 +3,7 @@ import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { haptic } from '../../lib/haptics';
-
-const PRESS_IN = { stiffness: 520, damping: 30, mass: 0.6 } as const;
-const RELEASE = { stiffness: 260, damping: 11, mass: 0.6 } as const;
+import { SPRING } from '../../theme/motion';
 
 export interface TapProps {
   onPress?: () => void;
@@ -28,8 +26,8 @@ export interface TapProps {
 
 /**
  * Every tappable thing in the app goes through this: it sinks on touch-down
- * and springs back with a little overshoot on release, plus a haptic tick.
- * The press-in spring is stiff (instant response), the release is bouncy.
+ * and springs back on release, plus a haptic tick. Press-in is quick with no
+ * overshoot; the release settles with one small swell (SPRING.release).
  */
 export function Tap({
   onPress,
@@ -57,10 +55,10 @@ export function Tap({
       accessibilityState={{ disabled: !!disabled }}
       style={style}
       onPressIn={() => {
-        scale.set(withSpring(scaleTo, PRESS_IN));
+        scale.set(withSpring(scaleTo, SPRING.press));
       }}
       onPressOut={() => {
-        scale.set(withSpring(1, RELEASE));
+        scale.set(withSpring(1, SPRING.release));
       }}
       onPress={() => {
         if (haptics) haptic[haptics]();

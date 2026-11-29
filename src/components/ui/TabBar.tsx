@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { colors } from '../../theme/tokens';
+import { SPRING } from '../../theme/motion';
+import { barShadow, colors } from '../../theme/tokens';
 import { AppText } from './AppText';
 import type { FeatherName } from './kit';
 import { Tap } from './Tap';
@@ -16,7 +17,6 @@ const ICONS: Record<string, FeatherName> = {
   profile: 'user',
 };
 
-const SLIDE = { stiffness: 380, damping: 26, mass: 0.7 } as const;
 const BAR_HEIGHT = 66;
 
 /**
@@ -35,7 +35,7 @@ export function TabBar({
   const x = useSharedValue(0);
 
   useEffect(() => {
-    if (slot > 0) x.value = withSpring(state.index * slot + slot / 2 - 14, SLIDE);
+    if (slot > 0) x.value = withSpring(state.index * slot + slot / 2 - 14, SPRING.settle);
   }, [state.index, slot, x]);
 
   const marker = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -43,14 +43,7 @@ export function TabBar({
   return (
     <View
       className="bg-card rounded-t-card"
-      style={{
-        paddingBottom: Math.max(insets.bottom, 10),
-        shadowColor: '#1B7A5A',
-        shadowOpacity: 0.1,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: -6 },
-        elevation: 12,
-      }}
+      style={[barShadow, { paddingBottom: Math.max(insets.bottom, 10) }]}
     >
       <View
         className="flex-row"
@@ -68,7 +61,7 @@ export function TabBar({
               style={{ flex: 1 }}
               haptics="tick"
               scaleTo={0.86}
-              accessibilityLabel={label}
+              accessibilityLabel={badge > 0 ? `${label}, ${badge} new` : label}
               className="items-center justify-center"
               surfaceStyle={{ height: BAR_HEIGHT }}
               onPress={() => {
@@ -77,13 +70,22 @@ export function TabBar({
             >
               <Feather
                 name={ICONS[route.name] ?? 'circle'}
-                size={23}
+                size={22}
                 color={focused ? colors.primary.DEFAULT : colors.muted}
               />
+              {/* A label under each icon: a map alone doesn't say "City". */}
+              <AppText
+                weight={focused ? 'strong' : 'semi'}
+                tone={focused ? 'primary' : 'soft'}
+                className="text-[11px] mt-0.5"
+                numberOfLines={1}
+              >
+                {label}
+              </AppText>
               {badge > 0 && (
                 <View
                   className="absolute bg-primary rounded-full items-center justify-center border-2 border-card"
-                  style={{ top: 12, left: '52%', minWidth: 20, height: 20, paddingHorizontal: 4 }}
+                  style={{ top: 6, left: '52%', minWidth: 20, height: 20, paddingHorizontal: 4 }}
                 >
                   <AppText weight="heavy" tone="white" className="text-[10px]">
                     {badge > 99 ? '99+' : badge}

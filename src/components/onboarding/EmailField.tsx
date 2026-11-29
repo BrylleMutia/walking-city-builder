@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
-import Animated, { ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { looksLikeEmail } from '../../lib/email';
+import { popIn } from '../../theme/motion';
 import { cardShadow, colors, fonts } from '../../theme/tokens';
 
 /**
@@ -55,7 +56,7 @@ export function EmailField({
         style={{ flex: 1, marginLeft: 10, fontFamily: fonts.semi, fontSize: 15, color: colors.ink.DEFAULT }}
       />
       {valid && (
-        <Animated.View entering={ZoomIn.springify().damping(13).stiffness(300)}>
+        <Animated.View entering={popIn()}>
           <View className="w-6 h-6 rounded-full bg-primary items-center justify-center">
             <Feather name="check" size={13} color="#FFFFFF" />
           </View>

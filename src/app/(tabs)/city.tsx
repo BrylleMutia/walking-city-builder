@@ -3,7 +3,7 @@ import { Canvas } from '@shopify/react-native-skia';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -19,6 +19,7 @@ import type { ItemDef, ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
 import { GRID_SIZE, activeCityOf, available, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
+import { LAYOUT, riseIn } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
 
 const ITEMS: Record<ItemId, ItemDef> = Object.fromEntries(ALL_ITEMS.map((i) => [i.id, i])) as Record<ItemId, ItemDef>;
@@ -253,7 +254,7 @@ export default function CityScreen() {
         {/* "You" style hint bubble */}
         {(sel?.kind === 'item' || sel?.kind === 'moving' || (view === 'top' && !sel)) && (
           <Animated.View
-            entering={FadeInDown.springify().damping(16)}
+            entering={riseIn()}
             exiting={FadeOutDown.duration(150)}
             className="absolute left-3 top-3 bg-card rounded-chip px-3 py-2"
             style={cardShadow}
@@ -275,8 +276,8 @@ export default function CityScreen() {
           {focusItem ? (
             <Animated.View
               key={sel?.kind === 'tile' || sel?.kind === 'moving' ? `t${sel.x}-${sel.y}` : `i${focusItem.id}`}
-              entering={FadeInDown.springify().damping(15)}
-              layout={LinearTransition.springify()}
+              entering={riseIn()}
+              layout={LAYOUT}
             >
               <Card className="p-2.5 flex-row items-center">
                 <View
