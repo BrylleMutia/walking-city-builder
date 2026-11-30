@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { connectHealthConnect, type HealthSteps } from '../lib/healthSteps';
 import { createDailyStepsTracker } from '../logic/dailySteps';
 import { BACKFILL_DAYS, dayKey } from './gameLogic';
+import { setStepResync } from './stepResync';
 import { useGameStore } from './useGameStore';
 
 /** Re-read Health Connect at most this often while the live sensor is firing. */
@@ -84,13 +85,14 @@ export function useStepTracker() {
     let cancelled = false;
     let subscription: { remove: () => void } | null = null;
     // Foreground re-sync of the daily total (iOS / Health Connect), once live.
-    let resyncTotal: (() => void) | null = null;
+    let resyncTotal: (() => Promise<void>) | null = null;
     // Steps walked while the app was closed, on days that have already ended
-    // (the daily total only covers today). Throttled: past days rarely change.
+    // (the daily total only covers today). Throttled: past days rarely change,
+    // except when the player asks for it with a pull to refresh (`force`).
     let readPast: (() => Promise<{ start: Date; steps: number }[]>) | null = null;
     let lastBackfill = 0;
-    const backfill = async () => {
-      if (!readPast || Date.now() - lastBackfill < BACKFILL_INTERVAL_MS) return;
+    const backfill = async (force = false) => {
+      if (!readPast || (!force && Date.now() - lastBackfill < BACKFILL_INTERVAL_MS)) return;
       lastBackfill = Date.now();
       const days = await readPast();
       if (cancelled) return;
@@ -110,7 +112,7 @@ export function useStepTracker() {
       // The watcher is only a "something changed" signal here: re-reading the
       // total can't double-count the way adding its deltas on top would.
       subscription = Pedometer.watchStepCount(() => void syncTotal());
-      resyncTotal = () => void syncTotal();
+      resyncTotal = syncTotal;
       readPast = () => readIosPastDays(BACKFILL_DAYS);
       void backfill();
     };
@@ -143,8 +145,15 @@ export function useStepTracker() {
           if (Date.now() - lastRead > HEALTH_READ_INTERVAL_MS) void readTotal();
         });
       }
-      resyncTotal = () => void readTotal();
+      resyncTotal = readTotal;
     };
+
+    // A pull to refresh: today's total and past days, now (no throttle).
+    // Live-sensor-only phones have neither, so there's nothing to re-read.
+    setStepResync(async () => {
+      await resyncTotal?.();
+      await backfill(true);
+    });
 
     const startLiveOnly = () => {
       // watchStepCount reports the total since subscribing; we add the difference.
@@ -180,7 +189,7 @@ export function useStepTracker() {
 
     const appState = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
-      resyncTotal?.();
+      void resyncTotal?.();
       void backfill();
       if (Platform.OS === 'android' && healthMissing) {
         // Allowed in Health Connect's settings meanwhile? Switch over without asking again.
@@ -200,6 +209,7 @@ export function useStepTracker() {
 
     return () => {
       cancelled = true;
+      setStepResync(null);
       subscription?.remove();
       appState.remove();
     };

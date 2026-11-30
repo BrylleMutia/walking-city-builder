@@ -4,6 +4,7 @@
 import * as api from './backend';
 import { initialData } from './gameLogic';
 import type { ServerState } from './serverState';
+import { setStepResync } from './stepResync';
 import { useToastStore } from '../components/ui/toast';
 import { useGameStore } from './useGameStore';
 
@@ -591,6 +592,47 @@ describe('sign out', () => {
     expect(mocked.signOutDevice).not.toHaveBeenCalled();
     expect(useGameStore.getState()).toMatchObject({ accountEmail: 'bry@example.com', onboarded: true });
     expect(useGameStore.getState().pendingCity).toHaveLength(1);
+  });
+});
+
+describe('pull to refresh', () => {
+  afterEach(() => {
+    setStepResync(null);
+    useGameStore.getState().pauseLive();
+  });
+
+  it("re-reads the phone's steps, then syncs them and the server state", async () => {
+    // The phone reports more steps than the app had: the sync must include them.
+    const resync = jest.fn(async () => useGameStore.getState().raiseStepsToday(900));
+    setStepResync(resync);
+    serverCity = [{ x: 4, y: 4, item_id: 'bakery' }];
+
+    await expect(useGameStore.getState().refreshAll()).resolves.toBe(true);
+
+    expect(resync).toHaveBeenCalledTimes(1);
+    expect(resync.mock.invocationCallOrder[0]).toBeLessThan(mocked.ensureSession.mock.invocationCallOrder[0]);
+    expect(mocked.syncSteps).toHaveBeenCalledWith(expect.any(String), 900);
+    expect(useGameStore.getState().city).toEqual([{ itemId: 'bakery', x: 4, y: 4 }]);
+  });
+
+  it('reports false when the server cannot be reached', async () => {
+    mocked.ensureSession.mockRejectedValueOnce(offline());
+
+    await expect(useGameStore.getState().refreshAll()).resolves.toBe(false);
+    expect(useGameStore.getState().cloud).toBe('offline');
+  });
+
+  it('still syncs when the step read hangs', async () => {
+    jest.useFakeTimers();
+    try {
+      setStepResync(() => new Promise<void>(() => {})); // never answers
+      const done = useGameStore.getState().refreshAll();
+      await jest.advanceTimersByTimeAsync(3000);
+      await expect(done).resolves.toBe(true);
+      expect(mocked.fetchState).toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
