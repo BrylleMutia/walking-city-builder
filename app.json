@@ -62,7 +62,8 @@
         {
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "stridewood",
     "extra": {
