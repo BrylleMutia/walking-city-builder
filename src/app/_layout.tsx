@@ -18,6 +18,7 @@ import { Toaster } from '../components/ui/Toaster';
 import { WoodHaulModal } from '../components/wood/WoodHaulModal';
 import { useGameStore } from '../state/useGameStore';
 import { useCloudSync } from '../state/useCloudSync';
+import { useReminders } from '../state/useReminders';
 import { useStepTracker } from '../state/useStepTracker';
 import { colors } from '../theme/tokens';
 
@@ -39,6 +40,7 @@ export default function RootLayout() {
 
   useStepTracker();
   useCloudSync();
+  useReminders();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
