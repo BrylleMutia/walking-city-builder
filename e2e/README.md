@@ -62,7 +62,8 @@ Maestro's `swipe` never activates a Gesture Handler pan, but `adb shell input` t
   - Afterwards: `adb shell cmd connectivity airplane-mode disable`.
 - **City drag** (press and hold, then drag in the top view): `adb shell input motionevent DOWN/MOVE/UP`.
 - **Reminders** (Profile → Notifications). Reset the permission first: `adb shell pm revoke host.exp.exponent android.permission.POST_NOTIFICATIONS` and `adb shell pm clear-permission-flags host.exp.exponent android.permission.POST_NOTIFICATIONS user-set user-fixed`.
-  - Turn on `notify-toggle`: the Android prompt appears. Allow it: the switch stays on, and `adb logcat -s ReactNativeJS` shows `[reminders] walk-… expiring-…` with the week's ids.
-  - Testing → Test reminder in 10 s, then leave the app: "Test reminder" shows in the shade (`adb shell dumpsys notification --noredact | grep "Test reminder"`).
+  - Profile → Notifications (`notify-settings-open`) opens the sheet. Turn on `notify-toggle`: the Android prompt appears. Allow it: the switch stays on, and `adb logcat -s ReactNativeJS` shows `[reminders] walk-… expiring-…` with the week's ids.
+  - Custom… opens the Android time picker; after OK the chip shows the time and the `[reminders]` log moves every `walk-…` to it.
+  - "Send a test reminder" in the sheet (fires in ~5 s), then leave the app: "Test reminder" shows in the shade (`adb shell dumpsys notification --noredact | grep "Test reminder"`).
   - Revoke the permission again and reopen the app: the row shows "Off in phone settings" + Open, and no `[reminders]` line is logged.
   - Tapping a reminder crashes **Expo Go** itself (AGENTS.md §8): check taps (Shop opens, from the background and after `adb shell am kill host.exp.exponent`) in the dev build.
