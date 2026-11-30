@@ -69,7 +69,8 @@ export function PillButton({
   label: string;
   onPress?: () => void;
   disabled?: boolean;
-  variant?: 'primary' | 'accent' | 'soft' | 'outline';
+  /** `danger` is for the confirm of a destructive action (it replaces the screen's primary button). */
+  variant?: 'primary' | 'accent' | 'soft' | 'outline' | 'danger';
   icon?: FeatherName;
   /** Wood cost shown after the label ("Buy pack · 🪵 200"), so the price is visible at the tap. */
   price?: number;
@@ -79,7 +80,9 @@ export function PillButton({
     ? 'bg-line'
     : variant === 'accent'
       ? 'bg-accent'
-      : variant === 'soft'
+      : variant === 'danger'
+        ? 'bg-danger'
+        : variant === 'soft'
         ? 'bg-primary-soft'
         : variant === 'outline'
           ? 'bg-card border-2 border-primary'

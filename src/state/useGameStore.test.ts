@@ -34,6 +34,7 @@ jest.mock('./backend', () => {
     createCity: jest.fn(),
     renameCity: jest.fn(),
     deleteCity: jest.fn(),
+    clearCity: jest.fn(),
     fetchCity: jest.fn(),
     buyPack: jest.fn(),
     updateProfile: jest.fn(),
@@ -675,6 +676,11 @@ describe('cities', () => {
       list = list.filter((c) => c.id !== id);
       return { id };
     });
+    mocked.clearCity.mockImplementation(async (id) => {
+      const removed = tiles[id].length;
+      tiles[id] = [];
+      return { id, removed };
+    });
   });
 
   it('switches at once from the cache, then loads the city from the server', async () => {
@@ -748,6 +754,39 @@ describe('cities', () => {
     await flush();
     await useGameStore.getState().deleteCity(B);
     expect(useGameStore.getState()).toMatchObject({ activeCityId: A, city: [{ itemId: 'bakery', x: 1, y: 1 }] });
+  });
+
+  it('clears the city on screen in one go and drops its queued changes', async () => {
+    await useGameStore.getState().connect();
+    // Queued for A before the clear (not yet replayed); the clear makes it moot.
+    useGameStore.setState({ pendingCity: [{ cityId: null, op: 'remove', x: 1, y: 1 }] });
+    await expect(useGameStore.getState().clearCity(A)).resolves.toEqual({ ok: true });
+    expect(mocked.clearCity).toHaveBeenCalledWith(A);
+    const s = useGameStore.getState();
+    expect(s.city).toEqual([]);
+    expect(s.pendingCity).toEqual([]);
+    expect(s.cities.find((c) => c.id === A)?.lots).toBe(0);
+    expect(s.placeItem('bakery', 5, 5)).toBe(true);
+  });
+
+  it('clears another city and returns its buildings to the pool', async () => {
+    tiles[B] = [{ x: 2, y: 2, item_id: 'lamp-post' }];
+    await useGameStore.getState().connect();
+    await useGameStore.getState().loadCityTiles(B);
+    expect(useGameStore.getState().placedElsewhere).toEqual({ 'lamp-post': 1 });
+
+    await expect(useGameStore.getState().clearCity(B)).resolves.toEqual({ ok: true });
+    const s = useGameStore.getState();
+    expect(s.city).toEqual([{ itemId: 'bakery', x: 1, y: 1 }]); // A untouched
+    expect(s.cityTiles[B]).toEqual([]);
+    expect(s.placedElsewhere).toEqual({});
+    expect(s.placeItem('lamp-post', 3, 3)).toBe(true);
+  });
+
+  it('needs a connection to clear a city', async () => {
+    mocked.ensureSession.mockRejectedValue(offline());
+    await expect(useGameStore.getState().clearCity(A)).resolves.toEqual({ ok: false, reason: 'offline' });
+    expect(mocked.clearCity).not.toHaveBeenCalled();
   });
 
   it('keeps the last city', async () => {

@@ -147,6 +147,8 @@ interface GameStore extends G.GameData, Settings {
   renameCity: (id: string, name: string) => Promise<BuyResult>;
   /** Its buildings go back to the inventory. Needs a connection; the last city can't go. */
   deleteCity: (id: string) => Promise<BuyResult>;
+  /** Takes everything off a city in one go; it all returns to the inventory. Needs a connection. */
+  clearCity: (id: string) => Promise<BuyResult>;
   /** Fetches a city's tiles for its preview when this phone hasn't seen them. */
   loadCityTiles: (id: string) => Promise<void>;
   setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
@@ -723,6 +725,31 @@ export const useGameStore = create<GameStore>()(
               return { cities, cityTiles, pendingCity, activeCityId: to, city: cur.cityTiles[to] ?? [] };
             });
             // Exact pool counts and the new active city's tiles.
+            await refresh();
+            return { ok: true };
+          } catch (e) {
+            return failure(e);
+          }
+        },
+
+        clearCity: async (id) => {
+          if (!(await ensureOnline())) return { ok: false, reason: 'offline' };
+          try {
+            await api.clearCity(id);
+            localGen++;
+            // Changes sent for it before the clear are moot: the lawn is empty now.
+            // (A null cityId is the first city, as in applyCityOps.)
+            const elsewhere = (o: G.CityOp) => (o.cityId ?? get().cities[0]?.id ?? null) !== id;
+            inflightCity = inflightCity.filter(elsewhere);
+            set((cur) => {
+              const active = G.activeCityOf(cur) === id;
+              const next = G.clearCity(cur, id, active ? [] : (cur.cityTiles[id] ?? []));
+              const pendingCity = cur.pendingCity.filter(elsewhere);
+              return active
+                ? { ...next, pendingCity }
+                : { ...next, pendingCity, cityTiles: { ...cur.cityTiles, [id]: [] } };
+            });
+            // Exact pool counts (an inactive city's tiles may not have been cached).
             await refresh();
             return { ok: true };
           } catch (e) {

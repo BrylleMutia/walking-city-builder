@@ -15,11 +15,12 @@ env:
     maxRetries: 3
     commands:
       - openLink: ${METRO_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
-      # The app's greeting, the first onboarding slide (fresh install), or
-      # Expo Go's developer menu covering either.
+      # The app's greeting, the first onboarding slide (fresh install), the
+      # Wood popup (it hides the greeting from the accessibility tree), or
+      # Expo Go's developer menu covering any of them.
       # (Not the project name: Expo Go's home screen lists it too.)
       - extendedWaitUntil:
-          visible: "Let.s do this!?|SKIP|Toggle performance monitor"
+          visible: "Let.s do this!?|SKIP|Your walk paid off!|Toggle performance monitor"
           timeout: 60000
 
 # Expo Go opens its developer menu on first launch; close it if it's there.
@@ -65,6 +66,14 @@ env:
             - tapOn:
                 id: wood-haul-close
             - waitForAnimationToEnd
+      # "Daily goal reached!" waits for the Wood popup, so it can come up right
+      # after it (e.g. a run that stopped before closing it).
+      - extendedWaitUntil:
+          visible:
+            id: goal-reached
+          timeout: 2000
+          optional: true
+      - runFlow: close-goal-reached.yaml
       - extendedWaitUntil:
           visible:
             id: tab-index

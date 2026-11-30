@@ -9,6 +9,7 @@ import {
   addCards,
   cityDisplayName,
   cityPrice,
+  clearCity,
   cleanCityName,
   collectedCount,
   isSetComplete,
@@ -514,6 +515,30 @@ describe('several cities (shared pool)', () => {
     ]);
     expect(s.city).toEqual([{ itemId: 'flower-kiosk', x: 3, y: 3 }]);
     expect(s.placedElsewhere).toEqual({ 'lamp-post': 1 });
+  });
+
+  it('clears the city on screen at once, and frees everything on it', () => {
+    const built = placeItem(placeItem(owned, 'lamp-post', 2, 2)!, 'flower-kiosk', 4, 4)!;
+    const withLots = { ...built, cities: cities.map((c) => (c.id === A ? { ...c, lots: 2 } : c)) };
+    const cleared = clearCity(withLots, A);
+    expect(cleared.city).toEqual([]);
+    expect(cleared.cities.find((c) => c.id === A)?.lots).toBe(0);
+    expect(available(cleared, 'lamp-post')).toBe(1);
+    expect(available(cleared, 'flower-kiosk')).toBe(1);
+  });
+
+  it('clears another city from its cached tiles without touching the one on screen', () => {
+    const s = {
+      ...placeItem(owned, 'flower-kiosk', 1, 1)!,
+      placedElsewhere: { 'lamp-post': 1 },
+      cities: cities.map((c) => (c.id === B ? { ...c, lots: 1 } : c)),
+    };
+    const cleared = clearCity(s, B, [{ itemId: 'lamp-post', x: 3, y: 3 }]);
+    expect(cleared.city).toEqual([{ itemId: 'flower-kiosk', x: 1, y: 1 }]);
+    expect(cleared.placedElsewhere).toEqual({});
+    expect(cleared.cities.find((c) => c.id === B)?.lots).toBe(0);
+    // Tiles not cached on this phone: the counts wait for the server's.
+    expect(clearCity(s, B).placedElsewhere).toEqual({ 'lamp-post': 1 });
   });
 
   it('counts the lots a city covers', () => {

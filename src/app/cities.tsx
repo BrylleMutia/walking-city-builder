@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
+import { ClearCityModal, type ClearCityTarget } from '../components/city/ClearCityModal';
 import { MiniMap } from '../components/city/MiniMap';
 import { AppText } from '../components/ui/AppText';
 import { DeleteButton } from '../components/ui/DeleteButton';
@@ -51,6 +52,8 @@ export default function CitiesSheet() {
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [clearing, setClearing] = useState<(ClearCityTarget & { id: string }) | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
 
   // Previews of cities this phone hasn't seen yet, fetched in parallel.
   useEffect(() => {
@@ -111,6 +114,22 @@ export default function CitiesSheet() {
     toast.success(`${name} is gone`, { description: 'Its buildings are back in your inventory.' });
   };
 
+  const clear = async () => {
+    if (!clearing || clearBusy) return;
+    setClearBusy(true);
+    const res = await useGameStore.getState().clearCity(clearing.id);
+    setClearBusy(false);
+    if (!res.ok) {
+      // The dialog stays open: try again, or back out with "Keep it".
+      haptic.warning();
+      toast.error('Couldn’t clear the city', { description: cityErrorMessage(res.reason) });
+      return;
+    }
+    haptic.success();
+    toast.success(`${clearing.name} is a fresh lawn`, { description: 'Everything is back in your inventory.' });
+    setClearing(null);
+  };
+
   return (
     <View className="flex-1 bg-canvas" style={{ paddingBottom: insets.bottom + 12 }}>
       <View className="flex-row items-center px-6 pt-6">
@@ -165,12 +184,33 @@ export default function CitiesSheet() {
                     <AppText tone="soft" className="text-xs mt-0.5">
                       {`${lots} of ${GRID_SIZE * GRID_SIZE} lots built`}
                     </AppText>
-                    {isActive && (
+                    {(isActive || (lots > 0 && !editing)) && (
                       <View className="flex-row items-center mt-1">
-                        <Feather name="check-circle" size={12} color={colors.primary.dark} />
-                        <AppText weight="semi" tone="primary" className="text-xs ml-1">
-                          You’re here
-                        </AppText>
+                        {isActive && (
+                          <>
+                            <Feather name="check-circle" size={12} color={colors.primary.dark} />
+                            <AppText weight="semi" tone="primary" className="text-xs ml-1 mr-2">
+                              You’re here
+                            </AppText>
+                          </>
+                        )}
+                        {/* A chip, not a third 44 dp icon (the name would have no room left), on the
+                            bottom line so a tap on the middle of the row still switches city. */}
+                        {lots > 0 && !editing && (
+                          <Tap
+                            onPress={() => setClearing({ id: c.id, name, lots, tiles })}
+                            haptics="tick"
+                            hitSlop={6}
+                            accessibilityLabel={`Clear ${name}`}
+                            testID={`city-clear-${i}`}
+                            className="flex-row items-center bg-canvas rounded-chip px-2 py-0.5"
+                          >
+                            <Feather name="rotate-ccw" size={11} color={colors.ink.soft} />
+                            <AppText weight="semi" tone="soft" className="text-xs ml-1">
+                              Clear
+                            </AppText>
+                          </Tap>
+                        )}
                       </View>
                     )}
                   </View>
@@ -221,6 +261,13 @@ export default function CitiesSheet() {
           </AppText>
         </View>
       </ScrollView>
+
+      <ClearCityModal
+        target={clearing}
+        busy={clearBusy}
+        onConfirm={() => void clear()}
+        onCancel={() => setClearing(null)}
+      />
     </View>
   );
 }
