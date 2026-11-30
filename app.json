@@ -60,7 +60,9 @@
       [
         "expo-notifications",
         {
-          "enableRemoteNotifications": false
+          "enableRemoteNotifications": false,
+          "icon": "./assets/notification-icon.png",
+          "color": "#2EC38F"
         }
       ],
       "@react-native-community/datetimepicker"
