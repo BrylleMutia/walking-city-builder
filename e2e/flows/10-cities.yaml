@@ -1,5 +1,5 @@
 # Several cities: buy a second one, build in it from the shared pool, switch
-# back and forth, rename it, and delete it (its buildings return). Leaves the
+# back and forth, rename it, clear it, and delete it (its buildings return). Leaves the
 # player with one city again, so the flow can run repeatedly.
 appId: host.exp.exponent
 ---
@@ -15,9 +15,14 @@ appId: host.exp.exponent
 - tapOn:
     id: add-5000
     retryTapIfNoChange: false
+# Either tap can cross today's goal (it depends on the goal and steps left by
+# earlier runs), and its popup would cover the button.
+- waitForAnimationToEnd
+- runFlow: shared/close-goal-reached.yaml
 - tapOn:
     id: add-5000
     retryTapIfNoChange: false
+- waitForAnimationToEnd
 - runFlow: shared/close-goal-reached.yaml
 
 - tapOn:
@@ -126,6 +131,28 @@ appId: host.exp.exponent
       text: "Harbor Side"
     timeout: 5000
 - takeScreenshot: 10-sheet-renamed
+
+# Clear it (never city 0: flows 04/08 build there): a confirm dialog, then the
+# row reads 0 lots and its Clear chip goes away.
+- tapOn:
+    id: city-clear-1
+- extendedWaitUntil:
+    visible:
+      id: clear-city-modal
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: 10-clear-confirm
+- tapOn:
+    id: clear-city-confirm
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible:
+      id: clear-city-modal
+    timeout: 10000
+- assertNotVisible:
+    id: city-clear-1
+- assertVisible: "0 of 256 lots built"
+- takeScreenshot: 10-sheet-cleared
 
 # Delete it: the first city comes back on screen and the sheet lists one city.
 - tapOn:

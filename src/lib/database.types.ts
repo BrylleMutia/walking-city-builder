@@ -117,6 +117,7 @@ export type Database = {
         Args: { p_force_foil?: boolean; p_force_legendary?: boolean; p_set_id: string }
         Returns: Json
       }
+      clear_city: { Args: { p_city_id: string }; Returns: Json }
       create_city: { Args: { p_name?: string }; Returns: Json }
       delete_city: { Args: { p_city_id: string }; Returns: Json }
       get_city: { Args: { p_city_id: string }; Returns: Json }

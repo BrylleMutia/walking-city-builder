@@ -287,6 +287,19 @@ export function switchCity<T extends GameData>(s: T, toId: string, tiles: readon
   return { ...s, activeCityId: toId, city: [...tiles], placedElsewhere };
 }
 
+/**
+ * Empties a city (the server's clear_city): everything on it returns to the
+ * shared pool. For an inactive city, `tiles` are its last-seen tiles, whose
+ * copies leave `placedElsewhere`; without them the next refresh fixes the counts.
+ */
+export function clearCity<T extends GameData>(s: T, id: string, tiles: readonly Placed[] = []): T {
+  const cities = s.cities.map((c) => (c.id === id ? { ...c, lots: 0 } : c));
+  if (id === activeCityOf(s)) return { ...s, cities, city: [] };
+  const placedElsewhere = { ...s.placedElsewhere };
+  for (const p of tiles) addCount(placedElsewhere, p.itemId, -1);
+  return { ...s, cities, placedElsewhere };
+}
+
 /** The object stored at exactly this anchor lot (not just covering it). */
 export function tileAt(s: Pick<GameData, 'city'>, x: number, y: number): Placed | undefined {
   return s.city.find((p) => p.x === x && p.y === y);

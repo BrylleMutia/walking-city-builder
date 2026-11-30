@@ -240,6 +240,11 @@ export function deleteCity(cityId: string) {
   return rpc<{ id: string }>(supabase.rpc('delete_city', { p_city_id: cityId }));
 }
 
+/** Empties a city: everything on it returns to the inventory. `removed` = objects taken off. */
+export function clearCity(cityId: string) {
+  return rpc<{ id: string; removed: number }>(supabase.rpc('clear_city', { p_city_id: cityId }));
+}
+
 /** One city's tiles (previews of cities not visited on this phone). */
 export function fetchCity(cityId: string) {
   return rpc<ServerState['city']>(supabase.rpc('get_city', { p_city_id: cityId }));
