@@ -28,10 +28,11 @@ export default function ShopScreen() {
   const { width } = useWindowDimensions();
   const balance = useGameStore((s) => s.balance);
   const collection = useGameStore((s) => s.collection);
+  const refreshAll = useGameStore((s) => s.refreshAll);
   const cardW = Math.min(190, width * 0.46);
 
   return (
-    <Screen>
+    <Screen onRefresh={refreshAll}>
       <View className="flex-row items-center justify-between">
         <View>
           <AppText tone="soft" className="text-sm">
