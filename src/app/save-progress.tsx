@@ -3,10 +3,13 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { SignOutModal } from '../components/account/SignOutModal';
 import { SetupScreen } from '../components/onboarding/SetupScreen';
 import { AppText } from '../components/ui/AppText';
 import { TextButton, type FeatherName } from '../components/ui/kit';
 import { Tap } from '../components/ui/Tap';
+import { toast } from '../components/ui/toast';
+import { haptic } from '../lib/haptics';
 import { useGameStore } from '../state/useGameStore';
 import { colors } from '../theme/tokens';
 
@@ -23,11 +26,41 @@ export default function SaveProgress() {
   // Opened from Profile (already playing) vs. as the last onboarding step.
   const [fromProfile] = useState(onboarded);
   const [finishing, setFinishing] = useState(false);
+  const [askSignOut, setAskSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   // Finishing flips the route guards; go Home once the game routes exist again.
   useEffect(() => {
     if (finishing && onboarded) router.replace('/');
   }, [finishing, onboarded]);
+
+  // Signing out turns `onboarded` off, which removes the game routes, but this
+  // screen isn't guarded and would stay on top: go to the intro slides.
+  useEffect(() => {
+    if (!signedOut || onboarded) return;
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/onboarding');
+  }, [signedOut, onboarded]);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    const result = await useGameStore.getState().signOut();
+    setSigningOut(false);
+    if (result === 'ok') {
+      haptic.success();
+      setAskSignOut(false);
+      setSignedOut(true);
+    } else if (result === 'unsynced') {
+      haptic.warning();
+      toast.warning('Some changes haven’t synced yet', {
+        id: 'sign-out-unsynced',
+        description: 'Connect to the internet, then sign out.',
+      });
+    } else {
+      setAskSignOut(false);
+    }
+  };
 
   const finish = () => {
     if (fromProfile) {
@@ -58,7 +91,15 @@ export default function SaveProgress() {
 
       <View className="mt-3">
         {accountEmail ? (
-          <SavedEmail email={accountEmail} />
+          <>
+            <SavedEmail email={accountEmail} />
+            {/* Email accounts only: a guest signed out could never get their city back. */}
+            {fromProfile && (
+              <View className="items-center mt-2">
+                <TextButton label="Sign out" onPress={() => setAskSignOut(true)} testID="sign-out" />
+              </View>
+            )}
+          </>
         ) : (
           <Tap
             onPress={() => router.push('/account/email')}
@@ -94,6 +135,15 @@ export default function SaveProgress() {
         <AppText tone="soft" className="text-xs text-center mt-4 mb-2">
           You can save your progress anytime from Profile.
         </AppText>
+      )}
+      {accountEmail && (
+        <SignOutModal
+          email={accountEmail}
+          visible={askSignOut}
+          busy={signingOut}
+          onConfirm={signOut}
+          onCancel={() => setAskSignOut(false)}
+        />
       )}
     </SetupScreen>
   );
