@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { Canvas } from '@shopify/react-native-skia';
-import { router } from 'expo-router';
-import React, { useMemo } from 'react';
-import { Alert, Linking, Switch, View, useWindowDimensions } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, AppState, Linking, Switch, View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { ItemArt } from '../../components/items/ItemArt';
@@ -16,6 +16,7 @@ import { toast } from '../../components/ui/toast';
 import { LINKS } from '../../data/links';
 import { RARITY_COLOR } from '../../data/rarity';
 import { PLAYABLE_SETS } from '../../data/sets';
+import { permissionStatus, scheduleTest, type PermissionStatus } from '../../lib/notify';
 import { foilsOwned, streak, uniqueOwned } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { colors } from '../../theme/tokens';
@@ -206,6 +207,7 @@ export default function ProfileScreen() {
             testID="sound-toggle"
           />
         </Row>
+        <NotificationsRow />
         <Row icon="user" label="Account">
           <Tap
             onPress={() => router.push('/save-progress')}
@@ -314,6 +316,13 @@ function TestingSection({
             </AppText>
           </Tap>
         </Row>
+        <Row icon="bell" label="Test reminder in 10 s">
+          <Tap onPress={sendTestReminder} testID="notify-test" haptics="tick" className="bg-primary-soft rounded-chip px-3 py-1.5">
+            <AppText weight="strong" tone="primary" className="text-xs">
+              Send
+            </AppText>
+          </Tap>
+        </Row>
         <Row icon="play-circle" label="Replay onboarding">
           <Tap
             onPress={s.replayOnboarding}
@@ -359,6 +368,91 @@ function TestingSection({
       </Card>
     </>
   );
+}
+
+/**
+ * Reminders on/off. Turning them on asks the phone in context (never at launch). When
+ * the phone says no, the row says where to change that instead of a switch that can't
+ * work. The phone's answer is read again on focus and on every return to the app, so
+ * allowing it in system settings shows up at once.
+ */
+function NotificationsRow() {
+  const { notify, enableReminders, setNotify } = useGameStore(
+    useShallow((st) => ({ notify: st.notify, enableReminders: st.enableReminders, setNotify: st.setNotify })),
+  );
+  const [permission, setPermission] = useState<PermissionStatus | null>(null);
+  const [refused, setRefused] = useState(false);
+
+  // Only someone who turned reminders on needs the phone's answer: the switch is off otherwise.
+  const check = useCallback(() => {
+    if (notify.enabled || refused) void permissionStatus().then(setPermission);
+  }, [notify.enabled, refused]);
+  useFocusEffect(check);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && check());
+    return () => sub.remove();
+  }, [check]);
+
+  const asked = notify.enabled || refused;
+  const blocked = asked && permission === 'denied';
+  const on = notify.enabled && permission === 'granted';
+
+  const toggle = async (value: boolean) => {
+    if (!value) {
+      setNotify({ enabled: false });
+      return;
+    }
+    const answer = await enableReminders();
+    setPermission(answer === 'on' ? 'granted' : answer);
+    setRefused(answer !== 'on');
+  };
+
+  return (
+    <Row icon="bell" label="Notifications">
+      {asked && permission === 'unavailable' ? (
+        <AppText weight="semi" tone="soft" className="text-sm">
+          Not available
+        </AppText>
+      ) : blocked ? (
+        <View className="flex-row items-center">
+          <AppText weight="semi" tone="soft" className="text-xs mr-2">
+            Off in phone settings
+          </AppText>
+          <Tap
+            onPress={() => Linking.openSettings().catch(() => {})}
+            testID="notify-open-settings"
+            haptics="tick"
+            className="bg-primary-soft rounded-chip px-3 py-1.5"
+          >
+            <AppText weight="strong" tone="primary" className="text-xs">
+              Open
+            </AppText>
+          </Tap>
+        </View>
+      ) : (
+        <Switch
+          value={on}
+          onValueChange={(v) => void toggle(v)}
+          trackColor={{ true: colors.primary.DEFAULT, false: colors.line }}
+          thumbColor="#FFFFFF"
+          testID="notify-toggle"
+        />
+      )}
+    </Row>
+  );
+}
+
+/** Dev builds: a reminder in 10 s that opens the Shop, to check delivery and taps by hand. */
+async function sendTestReminder() {
+  if ((await permissionStatus()) !== 'granted') {
+    toast.error('Notifications are off', { description: 'Turn on Notifications in Settings first.' });
+    return;
+  }
+  if (await scheduleTest(10, '/shop')) {
+    toast.success('Reminder in 10 s', { description: 'Leave the app to see it, then tap it.' });
+  } else {
+    toast.error('Couldn’t schedule it');
+  }
 }
 
 function LinkChip({ url, label, testID }: { url: string; label: string; testID: string }) {
