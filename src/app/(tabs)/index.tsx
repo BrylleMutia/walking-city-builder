@@ -54,6 +54,7 @@ export default function HomeScreen() {
       stepSourceEmpty: st.stepSourceEmpty,
       unread: unreadCount(st.notifications),
       addSteps: st.addSteps,
+      refreshAll: st.refreshAll,
     })),
   );
   const pct = s.goal > 0 ? s.stepsToday / s.goal : 0;
@@ -82,7 +83,7 @@ export default function HomeScreen() {
   const heroH = heroW * HERO_ASPECT;
 
   return (
-    <Screen>
+    <Screen onRefresh={s.refreshAll}>
       {/* greeting */}
       <View className="flex-row items-center">
         <View className="rounded-full overflow-hidden">

@@ -1,0 +1,56 @@
+# Pages wrapped in PullToRefresh (Home, Shop, Profile) still scroll normally,
+# and the Shop's sideways carousel and pack row still swipe.
+# The long pull itself isn't covered: Maestro's swipe never activates the
+# Gesture Handler pan (real drags and `adb shell input swipe` do). Check it by
+# hand, as e2e/README.md describes: a long pull refreshes, a short one doesn't.
+appId: host.exp.exponent
+---
+# Home: scroll down and back up.
+- tapOn:
+    id: tab-index
+- scrollUntilVisible:
+    element: "This week"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: home-name
+    direction: UP
+- takeScreenshot: 12-home-top
+
+# Shop: the pack row and the carousel still move sideways inside the wrapped page.
+- tapOn:
+    id: tab-shop
+- assertVisible: "Pack shop"
+- scrollUntilVisible:
+    element:
+      id: set-card-cozy-downtown
+    direction: DOWN
+- swipe:
+    from:
+      id: set-card-cozy-downtown
+    direction: LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: set-card-blossom-gardens
+- scrollUntilVisible:
+    element:
+      id: featured-carousel
+    direction: UP
+- swipe:
+    from:
+      id: featured-carousel
+    direction: LEFT
+- waitForAnimationToEnd
+- takeScreenshot: 12-shop-swiped
+
+# Profile: scrolls to the bottom and back.
+- tapOn:
+    id: tab-profile
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Lifetime steps"
+    direction: UP
+- tapOn:
+    id: tab-index

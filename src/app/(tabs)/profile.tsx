@@ -62,6 +62,7 @@ export default function ProfileScreen() {
       displayName: st.displayName,
       avatarId: st.avatarId,
       accountEmail: st.accountEmail,
+      refreshAll: st.refreshAll,
     })),
   );
   const { width } = useWindowDimensions();
@@ -88,7 +89,7 @@ export default function ProfileScreen() {
     ]);
 
   return (
-    <Screen>
+    <Screen onRefresh={s.refreshAll}>
       <AppText weight="heavy" className="text-2xl">
         Profile
       </AppText>

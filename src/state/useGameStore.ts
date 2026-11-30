@@ -16,6 +16,7 @@ import { CACHE_VERSION, migrateCache, sanitizeCache, toCache } from './cache';
 import * as G from './gameLogic';
 import { markRead, mergeServerNotices, type Notice } from './notifications';
 import { applyServerState, toPackCards, toPlaced, type ServerState } from './serverState';
+import { resyncSteps } from './stepResync';
 
 /**
  * Step sensor: `unavailable` = this phone/build can't count steps (Expo Go on
@@ -103,6 +104,11 @@ interface GameStore extends G.GameData, Settings {
 
   /** Signs in (anonymously), uploads steps walked offline, then loads the server state. */
   connect: () => Promise<void>;
+  /**
+   * A pull to refresh: re-reads the phone's steps, then connects (like
+   * reopening the app). True when it ended online.
+   */
+  refreshAll: () => Promise<boolean>;
   addSteps: (n: number) => void;
   /** Raises today's steps to a total read from the phone; never lowers them. */
   raiseStepsToday: (total: number) => void;
@@ -560,6 +566,12 @@ export const useGameStore = create<GameStore>()(
             }
           })();
           return connecting;
+        },
+        refreshAll: async () => {
+          // Steps first, so the sync below already credits them.
+          await resyncSteps();
+          await get().connect();
+          return get().cloud === 'online';
         },
 
         addSteps: (n) => {
