@@ -6,9 +6,11 @@ import {
   DEFAULT_NOTIFY,
   PLAN_DAYS,
   REMINDER_PRESETS,
+  formatReminderTime,
   outOfQuietHours,
   packStretchOver,
   planReminders,
+  presetOf,
   reminderRoute,
   reminderSnapshot,
   type ReminderSettings,
@@ -301,5 +303,20 @@ describe('tap routes', () => {
   it('accepts every route the planner produces', () => {
     const plan = planReminders(snap({ balance: 300 }), ALL_ON, NOW);
     expect(plan.every((r) => reminderRoute({ route: r.route }) === r.route)).toBe(true);
+  });
+});
+
+describe('reminder times', () => {
+  it('names the preset a time belongs to', () => {
+    expect(presetOf({ h: 9, m: 0 })).toBe('morning');
+    expect(presetOf({ h: 12, m: 30 })).toBe('midday');
+    expect(presetOf({ h: 18, m: 0 })).toBe('evening');
+    expect(presetOf({ h: 18, m: 5 })).toBe('custom');
+  });
+
+  it("writes times the way the phone's locale does", () => {
+    expect(formatReminderTime({ h: 18, m: 0 }, 'en-US')).toMatch(/^6:00\sPM$/);
+    expect(formatReminderTime({ h: 9, m: 5 }, 'en-US')).toMatch(/^9:05\sAM$/);
+    expect(formatReminderTime({ h: 18, m: 0 }, 'en-GB')).toBe('18:00');
   });
 });

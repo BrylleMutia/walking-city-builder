@@ -179,6 +179,21 @@ export const REMINDER_PRESETS: Record<Exclude<ReminderPreset, 'custom'>, { h: nu
   evening: { h: 18, m: 0 },
 };
 
+/** The preset a time belongs to, or 'custom' when it matches none. */
+export function presetOf(time: { h: number; m: number }): ReminderPreset {
+  const hit = (Object.keys(REMINDER_PRESETS) as Exclude<ReminderPreset, 'custom'>[]).find(
+    (p) => REMINDER_PRESETS[p].h === time.h && REMINDER_PRESETS[p].m === time.m,
+  );
+  return hit ?? 'custom';
+}
+
+/** "6:00 PM" or "18:00", as the phone's locale writes times (`locale` is for tests). */
+export function formatReminderTime(time: { h: number; m: number }, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
+    new Date(2000, 0, 1, time.h, time.m),
+  );
+}
+
 /** What the player chose. `enabled` is the master switch; nothing is scheduled while it's off. */
 export interface NotifySettings extends ReminderSettings {
   enabled: boolean;
