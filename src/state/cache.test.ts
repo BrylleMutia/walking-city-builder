@@ -1,4 +1,5 @@
 import { CACHE_VERSION, CITY_SHIFT, migrateCache, sanitizeCache, toCache } from './cache';
+import { DEFAULT_NOTIFY } from '../logic/reminders';
 import { initialData } from './gameLogic';
 
 const TODAY = '2026-11-17';
@@ -24,6 +25,9 @@ describe('sanitizeCache', () => {
         notificationsReadPending: [],
         goalCelebratedDay: null,
         cityHintSeen: false,
+        notify: DEFAULT_NOTIFY,
+        notifyAsked: false,
+        packReadyNotified: false,
       });
     }
   });
@@ -70,6 +74,16 @@ describe('sanitizeCache', () => {
       notificationsReadPending: ['00000000-0000-4000-8000-000000000001'],
       goalCelebratedDay: '2026-11-15',
       cityHintSeen: true,
+      notify: {
+        enabled: true,
+        walk: false,
+        packReady: true,
+        expiring: false,
+        time: { h: 7, m: 45 },
+        preset: 'custom' as const,
+      },
+      notifyAsked: true,
+      packReadyNotified: true,
     };
     expect(sanitizeCache(good, TODAY)).toEqual(good);
   });
@@ -291,6 +305,31 @@ describe('migrateCache', () => {
     expect(migrateCache(v7, 7, TODAY)).toMatchObject({ goalCelebratedDay: null, cityHintSeen: true });
     expect(migrateCache({ ...initialData(TODAY) }, 7, TODAY).cityHintSeen).toBe(false);
     expect(sanitizeCache({ goalCelebratedDay: 'yesterday' }, TODAY).goalCelebratedDay).toBeNull();
+  });
+
+  it('adds the v9 reminder fields, switched off', () => {
+    expect(migrateCache({ ...initialData(TODAY) }, 8, TODAY)).toMatchObject({
+      notify: DEFAULT_NOTIFY,
+      notifyAsked: false,
+      packReadyNotified: false,
+    });
+  });
+
+  it('repairs broken reminder settings', () => {
+    const notify = (v: unknown) => sanitizeCache({ notify: v }, TODAY).notify;
+    // A broken time takes the default time and preset together, so they still agree.
+    expect(notify({ ...DEFAULT_NOTIFY, time: { h: 24, m: 0 }, preset: 'morning' })).toMatchObject({
+      time: { h: 18, m: 0 },
+      preset: 'evening',
+    });
+    expect(notify({ ...DEFAULT_NOTIFY, time: { h: 6.5, m: 0 } }).time).toEqual({ h: 18, m: 0 });
+    // A valid time with an unknown preset is a custom time.
+    expect(notify({ ...DEFAULT_NOTIFY, time: { h: 6, m: 15 }, preset: 'dawn' })).toMatchObject({
+      time: { h: 6, m: 15 },
+      preset: 'custom',
+    });
+    // Each switch falls back on its own.
+    expect(notify({ enabled: 'yes', walk: false })).toMatchObject({ enabled: false, walk: false, packReady: true });
   });
 
   it('round-trips through toCache', () => {
