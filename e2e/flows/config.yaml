@@ -6,6 +6,7 @@ executionOrder:
     - 00-reset
     - 11-notifications
     - 01-tabs
+    - 12-pull-to-refresh
     - 02-steps
     - 03-buy-and-open
     - 04-city-place

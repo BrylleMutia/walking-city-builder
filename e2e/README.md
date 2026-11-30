@@ -39,6 +39,7 @@ The flows run in the order set in `config.yaml` and build on each other's state.
 | `06-components` | UI gallery (Profile → Testing): counter, toast stack, bell, delete, password |
 | `07-onboarding` | Replay onboarding (Profile → Testing): swipe 3 slides → Get started → name "Bry" (Home greets Bry) → count steps (unavailable on the emulator → test walk) → pick 10k → Skip for now → goal is 10,000 → rename back to Walker from Profile |
 | `10-cities` | City switcher: deletes a leftover second city, buys "Town 2" (1,000 Wood after a top-up), builds in it from the shared pool, switches back (first town untouched) and forth, renames it "Harbor Side", deletes it |
+| `12-pull-to-refresh` | Pages wrapped in the pull-to-refresh still scroll: Home down and up, Shop's pack row and carousel swipe sideways, Profile down and up. The long pull itself needs the manual check below. |
 | `09-all-packs` | Shop lists "3 sets"; +3×5,000 test steps for Wood (two 500-Wood packs); buys and opens a Neon Harbor and a Blossom Gardens pack (`shared/buy-and-open-pack.yaml`, `SET` env); each set's Profile collection shows 1–5 of 13 |
 
 `shared/` holds sub-flows for opening the app, finishing onboarding, resetting it and buying + opening one pack of any set (`runFlow` with `env: { SET: <set id> }`). `open-app` runs `finish-onboarding` by itself when a fresh install (wiped Expo Go data) starts on the intro slides.
@@ -49,3 +50,14 @@ The flows run in the order set in `config.yaml` and build on each other's state.
 - Add `retryTapIfNoChange: false` to any tap that changes game state. Otherwise Maestro may tap again when it thinks nothing happened, and you buy two packs.
 - Gestures use percentages of the screen. On the Pixel 10 Pro layout, the sealed pack's tear strip is at about 26–36% of the height; once open, the pack has slid down and the strip is at about 36–47%.
 - Flows set `MAESTRO_CLI_NO_ANALYTICS` through the scripts, so Maestro sends no usage analytics.
+
+## Checked by hand
+
+Maestro's `swipe` never activates a Gesture Handler pan, but `adb shell input` touches do. Run these in Git Bash with `MSYS_NO_PATHCONV=1`, with the app on Home.
+
+- **Pull to refresh.** Turn on airplane mode first: `adb shell cmd connectivity airplane-mode enable`. In airplane mode every refresh ends with the "You're offline" toast, so you can see whether one ran.
+  - A long pull refreshes: `adb shell input swipe 640 714 640 2285 1500`. The toast appears.
+  - A short pull doesn't: `adb shell input swipe 640 714 640 1064 600`. No toast.
+  - Pulling back below the threshold disarms it. Use `input motionevent DOWN` / `MOVE` in small steps down past the threshold, back up, then `UP`. No toast.
+  - Afterwards: `adb shell cmd connectivity airplane-mode disable`.
+- **City drag** (press and hold, then drag in the top view): `adb shell input motionevent DOWN/MOVE/UP`.
