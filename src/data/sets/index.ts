@@ -105,6 +105,17 @@ export function listingDiscount(
   return percent > 0 ? { percent, regular } : null;
 }
 
+/**
+ * The live set whose pack costs least (the first one in Shop order on a tie): the pack a
+ * player can afford soonest. Coming-soon listings have no pack to buy, so they're skipped.
+ */
+export function cheapestListing(listings: SetListing[] = SET_LISTINGS): SetListing | undefined {
+  return listings.reduce<SetListing | undefined>(
+    (best, l) => (l.set && (!best || l.price < best.price) ? l : best),
+    undefined,
+  );
+}
+
 /** "2 out · 1 soon" for the Shop's section header; just "N sets" once every set is out. */
 export function setCountLabel(listings: SetListing[] = SET_LISTINGS): string {
   const out = listings.filter((l) => l.set).length;

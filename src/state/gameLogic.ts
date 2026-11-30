@@ -482,14 +482,20 @@ export function weekSummary(week: { steps: number }[], goal: number): WeekSummar
   };
 }
 
-/** Consecutive days, ending today or yesterday, with at least one step. */
-export function streak(s: DayData, today: Date): number {
+/**
+ * Consecutive days, ending today or yesterday, that reached the daily goal. Today
+ * counts once it's reached; until then it doesn't break yesterday's run.
+ * Past days are measured against the *current* goal: the history keeps only each
+ * day's steps, not the goal that applied then.
+ */
+export function streak(s: DayData & Pick<GameData, 'goal'>, today: Date): number {
+  const goal = Math.max(1, s.goal);
   let n = 0;
   for (let i = 0; i < 366; i++) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     const key = dayKey(d);
     const steps = key === s.dateKey ? s.stepsToday : (s.history[key] ?? 0);
-    if (steps > 0) n++;
+    if (steps >= goal) n++;
     else if (i > 0) break;
   }
   return n;

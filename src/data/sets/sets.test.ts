@@ -1,6 +1,14 @@
 import { RARITY_ORDER } from '../rarity';
 import { getItem, setOf } from '../items';
-import { PLAYABLE_SETS, SET_LISTINGS, bannerSubtitle, featuredListings, listingDiscount, setCountLabel } from '.';
+import {
+  PLAYABLE_SETS,
+  SET_LISTINGS,
+  bannerSubtitle,
+  cheapestListing,
+  featuredListings,
+  listingDiscount,
+  setCountLabel,
+} from '.';
 
 describe('playable sets', () => {
   it('all three sets can be opened, in Shop order', () => {
@@ -59,6 +67,16 @@ describe('playable sets', () => {
     expect(listingDiscount(flat[0], flat)).toBeNull();
     // A set that isn't out yet has no price to discount.
     expect(listingDiscount({ ...cozy, set: undefined })).toBeNull();
+  });
+
+  it('finds the cheapest pack among live sets only', () => {
+    expect(cheapestListing()?.id).toBe('cozy-downtown');
+    // A cheaper set that isn't out yet can't be bought.
+    const soon = { ...SET_LISTINGS[1], id: 'next', price: 100, set: undefined };
+    expect(cheapestListing([...SET_LISTINGS, soon])?.id).toBe('cozy-downtown');
+    // A tie keeps Shop order.
+    expect(cheapestListing(SET_LISTINGS.slice(1))?.id).toBe('neon-harbor');
+    expect(cheapestListing([soon])).toBeUndefined();
   });
 
   it('counts sets that are out vs coming soon', () => {
