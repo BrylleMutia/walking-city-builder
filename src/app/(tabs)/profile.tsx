@@ -6,6 +6,7 @@ import { Alert, Linking, Switch, View, useWindowDimensions } from 'react-native'
 import { useShallow } from 'zustand/react/shallow';
 
 import { ItemArt } from '../../components/items/ItemArt';
+import { useReminderSwitch } from '../../components/reminders/useReminderSwitch';
 import { Beaver } from '../../components/mascot/Beaver';
 import { AppText } from '../../components/ui/AppText';
 import { Avatar } from '../../components/ui/illustrations';
@@ -16,6 +17,7 @@ import { toast } from '../../components/ui/toast';
 import { LINKS } from '../../data/links';
 import { RARITY_COLOR } from '../../data/rarity';
 import { PLAYABLE_SETS } from '../../data/sets';
+import { formatReminderTime } from '../../logic/reminders';
 import { foilsOwned, streak, uniqueOwned } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { colors } from '../../theme/tokens';
@@ -206,6 +208,7 @@ export default function ProfileScreen() {
             testID="sound-toggle"
           />
         </Row>
+        <NotificationsRow />
         <Row icon="user" label="Account">
           <Tap
             onPress={() => router.push('/save-progress')}
@@ -358,6 +361,34 @@ function TestingSection({
         </View>
       </Card>
     </>
+  );
+}
+
+/** Reminders at a glance; the sheet is where they change. */
+function NotificationsRow() {
+  const { notify, state } = useReminderSwitch();
+  const label =
+    state === 'on'
+      ? `On · ${formatReminderTime(notify.time)}`
+      : state === 'blocked'
+        ? 'Off in phone settings'
+        : state === 'unavailable'
+          ? 'Not available'
+          : 'Off';
+  return (
+    <Tap
+      onPress={() => router.push('/notification-settings')}
+      testID="notify-settings-open"
+      haptics="tick"
+      accessibilityLabel={`Notifications, ${label}`}
+    >
+      <Row icon="bell" label="Notifications">
+        <AppText weight="semi" tone={state === 'on' ? 'primary' : 'soft'} className="text-sm mr-1" testID="notify-status">
+          {label}
+        </AppText>
+        <Feather name="chevron-right" size={16} color={colors.muted} />
+      </Row>
+    </Tap>
   );
 }
 

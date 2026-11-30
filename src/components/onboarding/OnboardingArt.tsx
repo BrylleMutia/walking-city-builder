@@ -16,6 +16,7 @@ export type OnboardingScene =
   | 'name'
   | 'steps'
   | 'goal'
+  | 'reminders'
   | 'save'
   // Email sign-up and sign-in:
   | 'email'
@@ -29,6 +30,8 @@ const ART: Record<OnboardingScene, number> = {
   build: require('../../../assets/onboarding-preview-3.webp'),
   steps: require('../../../assets/onboarding/onboarding-count-steps-objects.webp'),
   goal: require('../../../assets/onboarding/onboarding-daily-goal-objects.webp'),
+  // No final art yet: the count-steps objects stand in (the goal art is on the step before).
+  reminders: require('../../../assets/onboarding/onboarding-count-steps-objects.webp'),
   name: require('../../../assets/onboarding/onboarding-profile-objects.webp'),
   save: require('../../../assets/onboarding/onboarding-save-city-objects.webp'),
   email: require('../../../assets/onboarding/onboarding-save-email-objects.webp'),
@@ -45,6 +48,7 @@ const BG: Record<OnboardingScene, string> = {
   name: colors.petal.DEFAULT,
   steps: colors.mint.DEFAULT,
   goal: colors.butter.DEFAULT,
+  reminders: colors.mint.DEFAULT,
   save: colors.sky.soft,
   email: colors.mint.DEFAULT,
   account: colors.sky.soft,

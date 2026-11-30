@@ -84,6 +84,17 @@ appId: host.exp.exponent
 - tapOn:
     id: goal-continue
 
+# Reminders offer: time chips, Remind me (filled) and Not now. Not now asks
+# nothing of the phone, so the run never meets the permission prompt.
+- assertVisible: "Want a nudge to walk?"
+- assertVisible:
+    id: notify-time-evening
+- assertVisible:
+    id: reminders-allow
+- takeScreenshot: 07-reminders
+- tapOn:
+    id: reminders-not-now
+
 # Save progress: email is the only filled button, Apple/Google are one
 # "coming soon" line, and Skip is a text button.
 - assertVisible: "Keep your city safe"

@@ -56,7 +56,16 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false,
+          "icon": "./assets/notification-icon.png",
+          "color": "#2EC38F"
+        }
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "stridewood",
     "extra": {

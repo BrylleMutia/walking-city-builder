@@ -39,7 +39,7 @@ export default function OnboardingGoal() {
           testID="goal-continue"
           onPress={() => {
             setGoal(goal);
-            router.push('/save-progress');
+            router.push('/onboarding/reminders');
           }}
         />
       }

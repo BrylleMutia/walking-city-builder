@@ -18,6 +18,7 @@ import { Toaster } from '../components/ui/Toaster';
 import { WoodHaulModal } from '../components/wood/WoodHaulModal';
 import { useGameStore } from '../state/useGameStore';
 import { useCloudSync } from '../state/useCloudSync';
+import { useReminders } from '../state/useReminders';
 import { useStepTracker } from '../state/useStepTracker';
 import { colors } from '../theme/tokens';
 
@@ -39,6 +40,7 @@ export default function RootLayout() {
 
   useStepTracker();
   useCloudSync();
+  useReminders();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
@@ -82,6 +84,17 @@ export default function RootLayout() {
             options={{
               presentation: 'formSheet',
               sheetAllowedDetents: [0.75, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 28,
+              contentStyle: { backgroundColor: colors.canvas },
+            }}
+          />
+          {/* Which reminders come and when (Profile → Settings → Notifications). */}
+          <Stack.Screen
+            name="notification-settings"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.85, 1],
               sheetGrabberVisible: true,
               sheetCornerRadius: 28,
               contentStyle: { backgroundColor: colors.canvas },

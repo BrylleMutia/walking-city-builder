@@ -3,9 +3,16 @@
 import { SET_LISTINGS, type SetListing } from '../data/sets';
 import { dayKey } from '../state/gameLogic';
 import {
+  DEFAULT_NOTIFY,
   PLAN_DAYS,
+  REMINDER_PRESETS,
+  formatReminderTime,
   outOfQuietHours,
+  packStretchOver,
   planReminders,
+  presetOf,
+  reminderRoute,
+  reminderSnapshot,
   type ReminderSettings,
   type ReminderSnapshot,
 } from './reminders';
@@ -242,5 +249,74 @@ describe('daylight saving', () => {
     const [r] = planReminders(snap({ balance: 300 }, late), ONLY('packReady'), late);
     expect(`${dayKey(r.at)} ${hm(r.at)}`).toBe('2026-10-25 9:00');
     expect(hm(outOfQuietHours(new Date(2026, 9, 25, 3, 0)))).toBe('9:00');
+  });
+});
+
+describe('store side', () => {
+  it('marks a stretch as notified whatever the balance grew to', () => {
+    const base = { dateKey: '2026-12-01', stepsToday: 0, history: {}, goal: 8000, balance: 420 };
+    expect(reminderSnapshot({ ...base, packReadyNotified: false }).packReadyNotifiedFor).toBeNull();
+    const marked = reminderSnapshot({ ...base, packReadyNotified: true });
+    expect(marked.packReadyNotifiedFor).toBe(420);
+    // So the planner plans no second pack-ready reminder in the same stretch.
+    expect(planReminders(marked, ONLY('packReady'), NOW)).toEqual([]);
+  });
+
+  it('ends a stretch once no pack is affordable', () => {
+    expect(packStretchOver(299)).toBe(true);
+    expect(packStretchOver(300)).toBe(false);
+    expect(packStretchOver(10_000, [])).toBe(true);
+  });
+
+  it('starts with every kind on, in the evening, but switched off', () => {
+    expect(DEFAULT_NOTIFY).toMatchObject({ enabled: false, walk: true, packReady: true, expiring: true, preset: 'evening' });
+    expect(DEFAULT_NOTIFY.time).toEqual(REMINDER_PRESETS.evening);
+    expect(REMINDER_PRESETS).toEqual({ morning: { h: 9, m: 0 }, midday: { h: 12, m: 30 }, evening: { h: 18, m: 0 } });
+  });
+});
+
+describe('tap routes', () => {
+  it('opens the tabs, the bell and playable sets', () => {
+    for (const route of ['/', '/city', '/shop', '/profile', '/notifications', '/set/cozy-downtown', '/set/neon-harbor']) {
+      expect(reminderRoute({ route })).toBe(route);
+    }
+  });
+
+  it('drops anything else', () => {
+    for (const data of [
+      undefined,
+      null,
+      'route',
+      {},
+      { route: 42 },
+      { route: '/set/unknown-set' },
+      { route: '/set/cozy-downtown/../../dev/ui' },
+      { route: '/dev/ui' },
+      { route: '/open-pack' },
+      { route: 'https://example.com' },
+      { route: '/shop?x=1' },
+    ]) {
+      expect(reminderRoute(data)).toBeNull();
+    }
+  });
+
+  it('accepts every route the planner produces', () => {
+    const plan = planReminders(snap({ balance: 300 }), ALL_ON, NOW);
+    expect(plan.every((r) => reminderRoute({ route: r.route }) === r.route)).toBe(true);
+  });
+});
+
+describe('reminder times', () => {
+  it('names the preset a time belongs to', () => {
+    expect(presetOf({ h: 9, m: 0 })).toBe('morning');
+    expect(presetOf({ h: 12, m: 30 })).toBe('midday');
+    expect(presetOf({ h: 18, m: 0 })).toBe('evening');
+    expect(presetOf({ h: 18, m: 5 })).toBe('custom');
+  });
+
+  it("writes times the way the phone's locale does", () => {
+    expect(formatReminderTime({ h: 18, m: 0 }, 'en-US')).toMatch(/^6:00\sPM$/);
+    expect(formatReminderTime({ h: 9, m: 5 }, 'en-US')).toMatch(/^9:05\sAM$/);
+    expect(formatReminderTime({ h: 18, m: 0 }, 'en-GB')).toBe('18:00');
   });
 });
