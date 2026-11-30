@@ -72,9 +72,9 @@ export type Database = {
         ]
       }
       notifications: {
-        Row: { body: string; created_at: string; id: string; kind: string; read_at: string | null; title: string; user_id: string }
-        Insert: { body: string; created_at?: string; id?: string; kind: string; read_at?: string | null; title: string; user_id: string }
-        Update: { body?: string; created_at?: string; id?: string; kind?: string; read_at?: string | null; title?: string; user_id?: string }
+        Row: { body: string; created_at: string; id: string; kind: string; link: string | null; read_at: string | null; title: string; user_id: string }
+        Insert: { body: string; created_at?: string; id?: string; kind: string; link?: string | null; read_at?: string | null; title: string; user_id: string }
+        Update: { body?: string; created_at?: string; id?: string; kind?: string; link?: string | null; read_at?: string | null; title?: string; user_id?: string }
         Relationships: [
           { foreignKeyName: "notifications_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ]
