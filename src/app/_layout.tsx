@@ -89,6 +89,17 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.canvas },
             }}
           />
+          {/* Which reminders come and when (Profile → Settings → Notifications). */}
+          <Stack.Screen
+            name="notification-settings"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.85, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 28,
+              contentStyle: { backgroundColor: colors.canvas },
+            }}
+          />
         </Stack.Protected>
         {/* Developer screens (Profile → Testing): dev builds only. */}
         <Stack.Protected guard={onboarded && __DEV__}>
