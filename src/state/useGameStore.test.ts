@@ -974,6 +974,12 @@ describe('reminders', () => {
     expect(reschedule).toHaveBeenCalledTimes(1);
   });
 
+  it('remembers a "not now" without scheduling anything', () => {
+    useGameStore.getState().declineReminders();
+    expect(useGameStore.getState()).toMatchObject({ notifyAsked: true, notify: DEFAULT_NOTIFY });
+    expect(reschedule).not.toHaveBeenCalled();
+  });
+
   it('merges a settings change and plans again', () => {
     useGameStore.getState().setNotify({ time: { h: 9, m: 0 }, preset: 'morning' });
     expect(useGameStore.getState().notify).toEqual({ ...DEFAULT_NOTIFY, time: { h: 9, m: 0 }, preset: 'morning' });

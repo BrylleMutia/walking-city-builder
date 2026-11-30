@@ -200,6 +200,8 @@ interface GameStore extends G.GameData, Settings {
    * and the phone's answer comes back ('unavailable': notifications can't run here).
    */
   enableReminders: () => Promise<'on' | 'denied' | 'unavailable'>;
+  /** "Not now" on the onboarding offer: asked, nothing scheduled. */
+  declineReminders: () => void;
   setPackReadyNotified: (value: boolean) => void;
   /** Optimistic: marks one notification read at once, then tells the server (queued while offline). */
   markNotificationRead: (id: string) => void;
@@ -919,6 +921,7 @@ export const useGameStore = create<GameStore>()(
           requestReschedule();
           return 'on';
         },
+        declineReminders: () => set({ notifyAsked: true }),
         setPackReadyNotified: (packReadyNotified) => set({ packReadyNotified }),
 
         markNotificationRead: (id) => {
