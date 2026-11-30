@@ -14,6 +14,7 @@ import {
   type Owned,
   type Placed,
 } from './gameLogic';
+import { DEFAULT_NOTIFY, REMINDER_PRESETS, type NotifySettings, type ReminderPreset } from '../logic/reminders';
 import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
 
 /**
@@ -25,7 +26,7 @@ import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 8;
+export const CACHE_VERSION = 9;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -53,6 +54,12 @@ export interface CachedData extends GameData {
   goalCelebratedDay: string | null;
   /** The first-visit City hint ("tap an item, then the lawn") was dismissed or acted on. */
   cityHintSeen: boolean;
+  /** Reminder settings (`enabled` is the master switch). */
+  notify: NotifySettings;
+  /** The player was asked about reminders. */
+  notifyAsked: boolean;
+  /** A pack-ready reminder was scheduled in this stretch (once until the next purchase). */
+  packReadyNotified: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -70,6 +77,25 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
 const isItem = (v: unknown): v is ItemId => typeof v === 'string' && !!getItem(v as ItemId);
 /** Server ids are uuids. */
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+const inRange = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+const PRESETS: readonly ReminderPreset[] = [...(Object.keys(REMINDER_PRESETS) as ReminderPreset[]), 'custom'];
+
+/** Reminder settings; a broken time falls back to the default time *and* preset, so the two always agree. */
+function sanitizeNotify(v: unknown): NotifySettings {
+  const d = DEFAULT_NOTIFY;
+  if (!isObj(v)) return d;
+  const t = isObj(v.time) ? v.time : {};
+  const timeOk = inRange(t.h, 23) && inRange(t.m, 59);
+  return {
+    enabled: bool(v.enabled, d.enabled),
+    walk: bool(v.walk, d.walk),
+    packReady: bool(v.packReady, d.packReady),
+    expiring: bool(v.expiring, d.expiring),
+    time: timeOk ? { h: t.h as number, m: t.m as number } : d.time,
+    preset: !timeOk ? d.preset : PRESETS.includes(v.preset as ReminderPreset) ? (v.preset as ReminderPreset) : 'custom',
+  };
+}
+
 const onGrid = (x: unknown, y: unknown): boolean =>
   Number.isInteger(x) && Number.isInteger(y) && (x as number) >= 0 && (y as number) >= 0 &&
   (x as number) < GRID_SIZE && (y as number) < GRID_SIZE;
@@ -172,6 +198,9 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     goalCelebratedDay: isDay(r.goalCelebratedDay) ? r.goalCelebratedDay : null,
     // Someone who has already built knows how: no first-visit hint for them.
     cityHintSeen: bool(r.cityHintSeen, city.length > 0),
+    notify: sanitizeNotify(r.notify),
+    notifyAsked: bool(r.notifyAsked, false),
+    packReadyNotified: bool(r.packReadyNotified, false),
   };
 }
 
@@ -205,6 +234,9 @@ export function toCache(s: CachedData): CachedData {
     notificationsReadPending: s.notificationsReadPending,
     goalCelebratedDay: s.goalCelebratedDay,
     cityHintSeen: s.cityHintSeen,
+    notify: s.notify,
+    notifyAsked: s.notifyAsked,
+    packReadyNotified: s.packReadyNotified,
   };
 }
 
@@ -231,7 +263,10 @@ export function toCache(s: CachedData): CachedData {
  * - 7: pack-reveal chimes: adds the `soundOn` setting (on by default; sanitize
  *   fills it in).
  * - 8: loop feedback: adds `goalCelebratedDay` (null) and `cityHintSeen`
- *   (true for anyone who already built something). Current shape, `CachedData`.
+ *   (true for anyone who already built something).
+ * - 9: local reminders: adds `notify` (off until the player turns reminders on),
+ *   `notifyAsked` and `packReadyNotified` (sanitize fills them in). Current
+ *   shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {
   let data = persisted;

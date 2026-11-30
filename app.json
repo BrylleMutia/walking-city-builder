@@ -56,7 +56,14 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "stridewood",
     "extra": {

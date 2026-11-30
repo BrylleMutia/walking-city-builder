@@ -4,6 +4,9 @@
 import * as api from './backend';
 import { initialData } from './gameLogic';
 import type { ServerState } from './serverState';
+import { askPermission } from '../lib/notify';
+import { DEFAULT_NOTIFY } from '../logic/reminders';
+import { setReminderSync } from './reminderSync';
 import { setStepResync } from './stepResync';
 import { useToastStore } from '../components/ui/toast';
 import { useGameStore } from './useGameStore';
@@ -12,6 +15,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+
+// The phone's notification permission; the module itself never loads in tests.
+jest.mock('../lib/notify', () => ({ askPermission: jest.fn(async () => 'granted') }));
 
 // A tiny fake game server: just enough of the backend module for the city queue.
 jest.mock('./backend', () => {
@@ -935,5 +941,76 @@ describe('cities', () => {
     expect(mocked.placeItem).toHaveBeenLastCalledWith(B, 'lamp-post', 6, 6);
     expect(tiles[B]).toEqual([{ x: 6, y: 6, item_id: 'lamp-post' }]);
     expect(useGameStore.getState()).toMatchObject({ activeCityId: A, pendingCity: [], placedElsewhere: { 'lamp-post': 1 } });
+  });
+});
+
+describe('reminders', () => {
+  const reschedule = jest.fn(async () => {});
+  beforeEach(() => {
+    setReminderSync(reschedule);
+    useGameStore.setState({ notify: DEFAULT_NOTIFY, notifyAsked: false, packReadyNotified: false });
+  });
+  afterEach(() => setReminderSync(null));
+
+  it('plans the reminders again after every connect', async () => {
+    await useGameStore.getState().connect();
+    expect(useGameStore.getState().cloud).toBe('online');
+    expect(reschedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns reminders on only once the phone allows them', async () => {
+    jest.mocked(askPermission).mockResolvedValueOnce('denied');
+    useGameStore.setState({ notify: { ...DEFAULT_NOTIFY, walk: false } });
+    await expect(useGameStore.getState().enableReminders()).resolves.toBe('denied');
+    // A phone where notifications can't run says so, rather than "denied".
+    jest.mocked(askPermission).mockResolvedValueOnce('unavailable');
+    await expect(useGameStore.getState().enableReminders()).resolves.toBe('unavailable');
+    expect(useGameStore.getState()).toMatchObject({ notifyAsked: true, notify: { enabled: false } });
+    expect(reschedule).not.toHaveBeenCalled();
+
+    await expect(useGameStore.getState().enableReminders()).resolves.toBe('on');
+    // Every kind comes on with the switch.
+    expect(useGameStore.getState().notify).toMatchObject({ enabled: true, walk: true, packReady: true, expiring: true });
+    expect(reschedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers a "not now" without scheduling anything', () => {
+    useGameStore.getState().declineReminders();
+    expect(useGameStore.getState()).toMatchObject({ notifyAsked: true, notify: DEFAULT_NOTIFY });
+    expect(reschedule).not.toHaveBeenCalled();
+  });
+
+  it('merges a settings change and plans again', () => {
+    useGameStore.getState().setNotify({ time: { h: 9, m: 0 }, preset: 'morning' });
+    expect(useGameStore.getState().notify).toEqual({ ...DEFAULT_NOTIFY, time: { h: 9, m: 0 }, preset: 'morning' });
+    expect(reschedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the pack-ready stretch with a purchase', async () => {
+    useGameStore.setState({ cloud: 'online', balance: 300, packReadyNotified: true });
+    mocked.buyPack.mockResolvedValue({
+      opening_id: 'o-1',
+      set_id: 'cozy-downtown',
+      balance: 0,
+      cards: [{ position: 0, item_id: 'lamp-post', rarity: 'common', foil: false }],
+    });
+    await expect(useGameStore.getState().buyPack('cozy-downtown')).resolves.toEqual({ ok: true });
+    expect(useGameStore.getState().packReadyNotified).toBe(false);
+    expect(reschedule).toHaveBeenCalled();
+  });
+
+  it('forgets the stretch on sign-out but keeps the settings (they belong to the phone)', async () => {
+    const notify = { ...DEFAULT_NOTIFY, enabled: true };
+    useGameStore.setState({
+      cloud: 'online',
+      accountEmail: 'bry@example.com',
+      profilePending: false,
+      notify,
+      notifyAsked: true,
+      packReadyNotified: true,
+    });
+    await expect(useGameStore.getState().signOut()).resolves.toBe('ok');
+    expect(useGameStore.getState()).toMatchObject({ notify, notifyAsked: true, packReadyNotified: false });
+    useGameStore.getState().pauseLive();
   });
 });

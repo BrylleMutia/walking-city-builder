@@ -8,14 +8,17 @@ import { isAvatarId, type AvatarId } from '../data/avatars';
 import { getListing } from '../data/sets';
 import type { ItemId } from '../data/sets/types';
 import { setHapticsEnabled } from '../lib/haptics';
+import { askPermission } from '../lib/notify';
 import { setSoundEnabled } from '../lib/sound';
 import type { PackCard } from '../logic/openPack';
+import { DEFAULT_NOTIFY, type NotifySettings } from '../logic/reminders';
 import * as api from './backend';
 import { BackendError, type BackendReason } from './backend';
 import { CACHE_VERSION, migrateCache, sanitizeCache, toCache } from './cache';
 import * as G from './gameLogic';
 import { markRead, mergeServerNotices, type Notice } from './notifications';
 import { applyServerState, toPackCards, toPlaced, type ServerState } from './serverState';
+import { requestReschedule } from './reminderSync';
 import { resyncSteps } from './stepResync';
 
 /**
@@ -101,6 +104,15 @@ interface GameStore extends G.GameData, Settings {
   goalCelebratedDay: string | null;
   /** Persisted: the first-visit City hint is done. */
   cityHintSeen: boolean;
+  /** Persisted: the player's reminder settings (`enabled` is the master switch). */
+  notify: NotifySettings;
+  /** Persisted: the player was asked about reminders (the prompt or "not now"). */
+  notifyAsked: boolean;
+  /**
+   * Persisted: a pack-ready reminder was scheduled in this stretch, so no other comes
+   * until the player buys a pack or can't afford one any more.
+   */
+  packReadyNotified: boolean;
 
   /** Signs in (anonymously), uploads steps walked offline, then loads the server state. */
   connect: () => Promise<void>;
@@ -180,6 +192,17 @@ interface GameStore extends G.GameData, Settings {
   markGoalCelebrated: () => void;
   /** The first-visit City hint was acted on or closed. */
   markCityHintSeen: () => void;
+  /** Changes reminder settings and plans the reminders again. */
+  setNotify: (patch: Partial<NotifySettings>) => void;
+  /**
+   * The player turned reminders on: asks the phone for permission (in context, never
+   * at launch), and on yes switches them on with every kind. Otherwise they stay off
+   * and the phone's answer comes back ('unavailable': notifications can't run here).
+   */
+  enableReminders: () => Promise<'on' | 'denied' | 'unavailable'>;
+  /** "Not now" on the onboarding offer: asked, nothing scheduled. */
+  declineReminders: () => void;
+  setPackReadyNotified: (value: boolean) => void;
   /** Optimistic: marks one notification read at once, then tells the server (queued while offline). */
   markNotificationRead: (id: string) => void;
 }
@@ -482,6 +505,7 @@ export const useGameStore = create<GameStore>()(
           cityTiles: {},
           notifications: [],
           notificationsReadPending: [],
+          packReadyNotified: false,
           ...extra,
         });
       };
@@ -522,6 +546,9 @@ export const useGameStore = create<GameStore>()(
         notificationsReadPending: [],
         goalCelebratedDay: null,
         cityHintSeen: false,
+        notify: DEFAULT_NOTIFY,
+        notifyAsked: false,
+        packReadyNotified: false,
 
         connect: () => {
           connecting ??= (async () => {
@@ -558,6 +585,8 @@ export const useGameStore = create<GameStore>()(
                 });
               }
               void startLive(userId);
+              // Fresh balance and steps: plan the week's reminders from them.
+              requestReschedule();
             } catch (e) {
               const reason = e instanceof BackendError ? e.reason : 'unknown';
               set({ cloud: reason === 'anonymous_disabled' ? 'signin_disabled' : 'offline' });
@@ -702,8 +731,11 @@ export const useGameStore = create<GameStore>()(
                 collection,
                 packsOpened: cur.packsOpened + 1,
                 pendingPack: { setId, cards, nonce: (cur.pendingPack?.nonce ?? 0) + 1, news },
+                // A purchase ends the pack-ready stretch: the next affordable pack gets its own reminder.
+                packReadyNotified: false,
               };
             });
+            requestReschedule();
             return { ok: true };
           } catch (e) {
             const reason = e instanceof BackendError ? e.reason : 'unknown';
@@ -712,7 +744,11 @@ export const useGameStore = create<GameStore>()(
               // lost: ask the server, so Wood and cards match what it charged.
               const before = get().packsOpened;
               await refresh();
-              if (get().packsOpened > before) return { ok: false, reason: 'delivered_late' };
+              if (get().packsOpened > before) {
+                set({ packReadyNotified: false });
+                requestReschedule();
+                return { ok: false, reason: 'delivered_late' };
+              }
               set({ cloud: 'offline' });
             }
             if (reason === 'insufficient_wood') void refresh();
@@ -868,6 +904,26 @@ export const useGameStore = create<GameStore>()(
         markGoalCelebrated: () => set((cur) => ({ goalCelebratedDay: cur.dateKey })),
         markCityHintSeen: () => set({ cityHintSeen: true }),
 
+        setNotify: (patch) => {
+          set((cur) => ({ notify: { ...cur.notify, ...patch } }));
+          requestReschedule();
+        },
+        enableReminders: async () => {
+          const answer = await askPermission();
+          if (answer !== 'granted') {
+            set({ notifyAsked: true });
+            return answer === 'unavailable' ? 'unavailable' : 'denied';
+          }
+          set((cur) => ({
+            notifyAsked: true,
+            notify: { ...cur.notify, enabled: true, walk: true, packReady: true, expiring: true },
+          }));
+          requestReschedule();
+          return 'on';
+        },
+        declineReminders: () => set({ notifyAsked: true }),
+        setPackReadyNotified: (packReadyNotified) => set({ packReadyNotified }),
+
         markNotificationRead: (id) => {
           const cur = get();
           const notice = cur.notifications.find((n) => n.id === id);
@@ -899,6 +955,7 @@ export const useGameStore = create<GameStore>()(
               notificationsReadPending: [],
               // A fresh start earns the daily-goal moment again (and keeps test runs repeatable).
               goalCelebratedDay: null,
+              packReadyNotified: false,
             }));
             await refresh();
             return true;
