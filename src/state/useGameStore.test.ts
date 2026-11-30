@@ -26,6 +26,7 @@ jest.mock('./backend', () => {
     ensureSession: jest.fn(),
     getAccountEmail: jest.fn(async () => null),
     verifySignInCode: jest.fn(),
+    signOutDevice: jest.fn(async () => {}),
     syncSteps: jest.fn(),
     fetchState: jest.fn(),
     placeItem: jest.fn(),
@@ -508,6 +509,88 @@ describe('sign in to an existing account', () => {
     expect(useGameStore.getState()).toMatchObject({ displayName: 'Guest', stepsToday: 700 });
     expect(useGameStore.getState().pendingCity).toHaveLength(1);
     useGameStore.getState().pauseLive();
+  });
+});
+
+describe('sign out', () => {
+  beforeEach(() => {
+    // An email player, in sync, with progress and device settings on this phone.
+    useGameStore.setState({
+      cloud: 'online',
+      accountEmail: 'bry@example.com',
+      onboarded: true,
+      stepTrackingRequested: true,
+      cityHintSeen: true,
+      hapticsOn: false,
+      displayName: 'Bry',
+      stepsToday: 700,
+      packsOpened: 3,
+      city: [{ itemId: 'lamp-post', x: 5, y: 5 }],
+      profilePending: false,
+    });
+  });
+  afterEach(() => useGameStore.getState().pauseLive());
+
+  it('signs this phone out, clears the account data and starts over as a new guest', async () => {
+    mocked.ensureSession.mockResolvedValue('guest-2');
+
+    await expect(useGameStore.getState().signOut()).resolves.toBe('ok');
+    await flush();
+    await flush();
+
+    expect(mocked.signOutDevice).toHaveBeenCalledTimes(1);
+    // The new guest is signed in only after the account's session is gone.
+    expect(mocked.signOutDevice.mock.invocationCallOrder[0]).toBeLessThan(
+      mocked.ensureSession.mock.invocationCallOrder[0],
+    );
+    expect(useGameStore.getState()).toMatchObject({
+      accountEmail: null,
+      // Back to the intro slides and the steps permission step.
+      onboarded: false,
+      stepTrackingRequested: false,
+      cityHintSeen: false,
+      displayName: initialData().displayName,
+      stepsToday: 0,
+      packsOpened: 0,
+      city: [],
+      cloud: 'online',
+      // Device settings aren't account data.
+      hapticsOn: false,
+    });
+  });
+
+  it('sends a queued profile change before signing out', async () => {
+    useGameStore.setState({ profilePending: true });
+
+    await expect(useGameStore.getState().signOut()).resolves.toBe('ok');
+
+    expect(mocked.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Bry' }));
+    expect(mocked.updateProfile.mock.invocationCallOrder[0]).toBeLessThan(
+      mocked.signOutDevice.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does nothing for a guest (no email to sign back in with)', async () => {
+    useGameStore.setState({ accountEmail: null });
+
+    await expect(useGameStore.getState().signOut()).resolves.toBe('guest');
+
+    expect(mocked.signOutDevice).not.toHaveBeenCalled();
+    expect(useGameStore.getState()).toMatchObject({ onboarded: true, displayName: 'Bry', stepsToday: 700 });
+  });
+
+  it('refuses while changes on this phone cannot reach the server', async () => {
+    useGameStore.setState({
+      cloud: 'offline',
+      pendingCity: [{ cityId: null, op: 'place', itemId: 'bakery', x: 1, y: 1 }],
+    });
+    mocked.ensureSession.mockRejectedValue(offline());
+
+    await expect(useGameStore.getState().signOut()).resolves.toBe('unsynced');
+
+    expect(mocked.signOutDevice).not.toHaveBeenCalled();
+    expect(useGameStore.getState()).toMatchObject({ accountEmail: 'bry@example.com', onboarded: true });
+    expect(useGameStore.getState().pendingCity).toHaveLength(1);
   });
 });
 

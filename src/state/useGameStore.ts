@@ -57,6 +57,11 @@ export type BuyResult = { ok: true } | { ok: false; reason: BackendReason };
  * charge it; the cards are already in the collection (no reveal to show).
  */
 export type PackResult = { ok: true } | { ok: false; reason: BackendReason | 'delivered_late' };
+/**
+ * `guest`: no email to sign back in with, so nothing happened. `unsynced`:
+ * changes on this phone couldn't reach the server (offline), so nothing happened.
+ */
+export type SignOutResult = 'ok' | 'guest' | 'unsynced';
 
 interface GameStore extends G.GameData, Settings {
   /** Not persisted. */
@@ -125,6 +130,13 @@ interface GameStore extends G.GameData, Settings {
    * (the guest stays signed in) when the code is refused.
    */
   signIn: (email: string, code: string) => Promise<void>;
+  /**
+   * Signs this phone out of its email account (its other phones stay signed
+   * in). Sends anything still queued first and refuses if it can't. Then the
+   * local data is cleared, the intro slides show again and a new guest is
+   * created behind them, as on a first launch.
+   */
+  signOut: () => Promise<SignOutResult>;
   requestStepTracking: () => void;
   completeOnboarding: () => void;
   /** Testing: shows the first-run flow again. */
@@ -433,6 +445,55 @@ export const useGameStore = create<GameStore>()(
         }
       };
 
+      /**
+       * Stops everything that talks to the server for the current account, before
+       * its session is swapped (sign-in) or dropped (sign-out): otherwise a step
+       * sync, live refresh or queued change could land in the wrong account.
+       */
+      const quietSync = async () => {
+        await connecting?.catch(() => {});
+        get().pauseLive();
+        if (stepSyncTimer) clearTimeout(stepSyncTimer);
+        stepSyncTimer = null;
+      };
+
+      /**
+       * Forgets the account's data on this phone (sign-in and sign-out). Settings,
+       * tester flags and the sensor aren't account data: they stay unless `extra`
+       * says otherwise. Any new module-level sync state must be cleared here too.
+       */
+      const clearAccountData = (extra: Partial<GameStore>) => {
+        localGen++;
+        inflightCity = [];
+        offlineNoticeShown = false;
+        set({
+          ...G.initialData(),
+          pendingPack: null,
+          pendingCity: [],
+          profilePending: false,
+          haul: G.EMPTY_HAUL,
+          showHaul: false,
+          cityTiles: {},
+          notifications: [],
+          notificationsReadPending: [],
+          ...extra,
+        });
+      };
+
+      /** Anything on this phone the server doesn't have yet (sign-out must not drop it). */
+      const hasUnsynced = () => {
+        const s = get();
+        return (
+          s.cloud !== 'online' ||
+          s.pendingCity.length > 0 ||
+          inflightCity.length > 0 ||
+          s.profilePending ||
+          s.notificationsReadPending.length > 0 ||
+          stepSyncTimer !== null ||
+          flushingSteps
+        );
+      };
+
       return {
         ...G.initialData(),
         hapticsOn: true,
@@ -560,10 +621,7 @@ export const useGameStore = create<GameStore>()(
           // Quiet the guest first: once the code is accepted every request
           // carries the account's session, so a step sync, live refresh or
           // queued city change from the guest would land in the account.
-          await connecting?.catch(() => {});
-          get().pauseLive();
-          if (stepSyncTimer) clearTimeout(stepSyncTimer);
-          stepSyncTimer = null;
+          await quietSync();
           let saved: string;
           try {
             saved = await api.verifySignInCode(email, code);
@@ -571,24 +629,35 @@ export const useGameStore = create<GameStore>()(
             void get().connect(); // still the guest: resume live updates
             throw e;
           }
-          localGen++;
-          inflightCity = [];
-          offlineNoticeShown = false;
-          // Settings, tester flags and `onboarded` aren't account data: they stay.
-          set({
-            ...G.initialData(),
-            pendingPack: null,
-            pendingCity: [],
-            profilePending: false,
-            haul: G.EMPTY_HAUL,
-            showHaul: false,
-            cityTiles: {},
-            notifications: [],
-            notificationsReadPending: [],
-            accountEmail: saved,
+          // `onboarded` stays: a returning player goes straight into their city.
+          clearAccountData({ accountEmail: saved, cloud: 'connecting' });
+          await get().connect();
+        },
+        signOut: async () => {
+          if (!get().accountEmail) return 'guest';
+          // Send what's queued (steps, city changes, profile, reads) while the
+          // account's session is still here; whatever can't go would be lost.
+          if (get().cloud !== 'online') await get().connect();
+          await flushPendingSteps();
+          if (get().profilePending) await pushProfile();
+          await pushReads();
+          if (hasUnsynced()) return 'unsynced';
+          await quietSync();
+          await api.signOutDevice();
+          // Back to a first launch: the intro slides (the route guard follows
+          // `onboarded`) and the steps permission step. Settings stay.
+          clearAccountData({
+            accountEmail: null,
+            onboarded: false,
+            stepTrackingRequested: false,
+            sensor: 'checking',
+            goalCelebratedDay: null,
+            cityHintSeen: false,
             cloud: 'connecting',
           });
-          await get().connect();
+          // No session is left, so this signs in a new anonymous guest.
+          void get().connect();
+          return 'ok';
         },
         requestStepTracking: () => set({ stepTrackingRequested: true }),
         completeOnboarding: () => set({ onboarded: true }),

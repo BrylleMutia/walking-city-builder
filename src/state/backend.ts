@@ -153,6 +153,16 @@ export async function sendSignInCode(email: string): Promise<void> {
 }
 
 /**
+ * Signs this phone out; the account's other phones stay signed in. With the
+ * `local` scope auth-js deletes the stored session before it calls the server
+ * (which only revokes the refresh token), so this works offline too and a
+ * failed call can be ignored.
+ */
+export async function signOutDevice(): Promise<void> {
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+}
+
+/**
  * Confirms a sign-in code. The account's session replaces the guest one on
  * this phone (the guest account is left behind). Returns the signed-in email.
  */
