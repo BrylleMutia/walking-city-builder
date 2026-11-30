@@ -1,4 +1,4 @@
-import { SET_LISTINGS, cheapestListing, type SetListing } from '../data/sets';
+import { PLAYABLE_SETS, SET_LISTINGS, cheapestListing, type SetListing } from '../data/sets';
 import { BACKFILL_DAYS, dayKey, streak, type GameData } from '../state/gameLogic';
 
 /**
@@ -166,4 +166,73 @@ function walkCopy(
     };
   }
   return { title: 'Time for a walk', body: 'Every step can drop Wood for your next pack.' };
+}
+
+// ── The player's reminder settings and the store side ─────────────────────────
+
+export type ReminderPreset = 'morning' | 'midday' | 'evening' | 'custom';
+
+/** The time chips (#14); a custom time keeps whatever was picked. */
+export const REMINDER_PRESETS: Record<Exclude<ReminderPreset, 'custom'>, { h: number; m: number }> = {
+  morning: { h: 9, m: 0 },
+  midday: { h: 12, m: 30 },
+  evening: { h: 18, m: 0 },
+};
+
+/** What the player chose. `enabled` is the master switch; nothing is scheduled while it's off. */
+export interface NotifySettings extends ReminderSettings {
+  enabled: boolean;
+  preset: ReminderPreset;
+}
+
+/** Off until the player says yes (and the phone allows it); then every kind, in the evening. */
+export const DEFAULT_NOTIFY: NotifySettings = {
+  enabled: false,
+  walk: true,
+  packReady: true,
+  expiring: true,
+  time: REMINDER_PRESETS.evening,
+  preset: 'evening',
+};
+
+/**
+ * The planner's snapshot from the store. A pack-ready reminder comes once per stretch
+ * (decided for #13): while `packReadyNotified` is set the planner sees "already
+ * notified for this balance", so it plans none, whatever the balance grew to.
+ */
+export function reminderSnapshot(
+  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'goal' | 'balance'> & { packReadyNotified: boolean },
+): ReminderSnapshot {
+  return {
+    dateKey: s.dateKey,
+    stepsToday: s.stepsToday,
+    history: s.history,
+    goal: s.goal,
+    balance: s.balance,
+    packReadyNotifiedFor: s.packReadyNotified ? s.balance : null,
+  };
+}
+
+/**
+ * A pack-ready stretch ends once no pack is affordable any more (a purchase, a new
+ * city): the next time one is, it's worth a reminder again.
+ */
+export function packStretchOver(balance: number, listings: SetListing[] = SET_LISTINGS): boolean {
+  const cheapest = cheapestListing(listings);
+  return !cheapest || balance < cheapest.price;
+}
+
+const TAB_ROUTES = new Set(['/', '/city', '/shop', '/profile', '/notifications']);
+
+/**
+ * Where a tapped notification may take the player: the tabs, the bell, or a playable
+ * set's page. The route arrives from outside the app's code (the notification's data),
+ * so anything else is dropped rather than handed to the router.
+ */
+export function reminderRoute(data: unknown): string | null {
+  const route = data && typeof data === 'object' ? (data as { route?: unknown }).route : undefined;
+  if (typeof route !== 'string') return null;
+  if (TAB_ROUTES.has(route)) return route;
+  const set = /^\/set\/([a-z0-9-]+)$/.exec(route);
+  return set && PLAYABLE_SETS.some((s) => s.id === set[1]) ? route : null;
 }
