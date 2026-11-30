@@ -26,7 +26,7 @@ import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 9;
+export const CACHE_VERSION = 10;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -265,8 +265,10 @@ export function toCache(s: CachedData): CachedData {
  * - 8: loop feedback: adds `goalCelebratedDay` (null) and `cityHintSeen`
  *   (true for anyone who already built something).
  * - 9: local reminders: adds `notify` (off until the player turns reminders on),
- *   `notifyAsked` and `packReadyNotified` (sanitize fills them in). Current
- *   shape, `CachedData`.
+ *   `notifyAsked` and `packReadyNotified` (sanitize fills them in).
+ * - 10: news in the bell (server migration `news_notifications`): every cached
+ *   notice gets a `link`, null until the next sync brings the server's.
+ *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {
   let data = persisted;
@@ -281,6 +283,10 @@ export function migrateCache(persisted: unknown, fromVersion: number, today?: st
   // Steps → Wood: packs went from 1,000 Steps to 200 Wood, so same buying power.
   if (fromVersion < 4 && isObj(data) && typeof data.balance === 'number') {
     data = { ...data, balance: Math.floor(data.balance / 5) };
+  }
+  // Cached notices predate links: none of them has one until the next sync.
+  if (fromVersion < 10 && isObj(data) && Array.isArray(data.notifications)) {
+    data = { ...data, notifications: data.notifications.map((n) => (isObj(n) ? { ...n, link: null } : n)) };
   }
   // Future shape changes: transform `data` here, oldest version first.
   return sanitizeCache(data, today);

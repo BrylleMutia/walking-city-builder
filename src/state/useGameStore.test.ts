@@ -360,6 +360,7 @@ const WELCOME = {
   body: 'Walk, collect, build.',
   createdAt: '2026-11-25T04:00:00Z',
   readAt: null as string | null,
+  link: null as string | null,
 };
 const serverWelcome = (readAt: string | null = null) => ({
   id: WELCOME.id,

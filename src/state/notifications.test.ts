@@ -41,6 +41,18 @@ describe('toNotices', () => {
     expect(toNotices(bad).map((n) => n.id)).toEqual([id(1)]);
     expect(toNotices(undefined)).toEqual([]);
   });
+
+  it('keeps a news link shaped like an in-app route', () => {
+    const [news] = toNotices([row(1, { kind: 'news', link: '/set/neon-harbor' })]);
+    expect(news).toMatchObject({ kind: 'news', link: '/set/neon-harbor' });
+  });
+
+  it('drops links that are missing or not an in-app route, keeping the notice', () => {
+    const links = [undefined, null, '', 'https://example.com', '/Shop', '/a b', '/', `/${'a'.repeat(81)}`, 5];
+    const list = toNotices(links.map((link, i) => row(i + 1, { kind: 'news', link } as Partial<ServerNotice>)));
+    expect(list).toHaveLength(links.length);
+    expect(list.every((n) => n.link === null)).toBe(true);
+  });
 });
 
 describe('sanitizeNotices', () => {

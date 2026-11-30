@@ -69,6 +69,7 @@ describe('sanitizeCache', () => {
           body: 'Walk, collect, build.',
           createdAt: '2026-11-16T04:00:00Z',
           readAt: '2026-11-16T05:00:00Z',
+          link: null,
         },
       ],
       notificationsReadPending: ['00000000-0000-4000-8000-000000000001'],
@@ -291,7 +292,7 @@ describe('migrateCache', () => {
       { notifications: [notice, { id: 'bad' }], notificationsReadPending: [notice.id, 'bad'] },
       TODAY,
     );
-    expect(out.notifications).toEqual([notice]);
+    expect(out.notifications).toEqual([{ ...notice, link: null }]);
     expect(out.notificationsReadPending).toEqual([notice.id]);
   });
 
@@ -313,6 +314,25 @@ describe('migrateCache', () => {
       notifyAsked: false,
       packReadyNotified: false,
     });
+  });
+
+  it('gives v9 cached notices an empty link, and keeps a v10 link', () => {
+    const notice = {
+      id: '00000000-0000-4000-8000-000000000002',
+      kind: 'news',
+      title: 'Neon Harbor is open',
+      body: 'A new set just landed.',
+      createdAt: '2026-11-29T04:00:00Z',
+      readAt: null,
+    };
+    const stale = { ...notice, link: '/shop' }; // a v9 cache can't have one: ignore it
+    expect(migrateCache({ ...initialData(TODAY), notifications: [stale] }, 9, TODAY).notifications).toEqual([
+      { ...notice, link: null },
+    ]);
+    expect(
+      migrateCache({ ...initialData(TODAY), notifications: [{ ...notice, link: '/shop' }] }, CACHE_VERSION, TODAY)
+        .notifications[0].link,
+    ).toBe('/shop');
   });
 
   it('repairs broken reminder settings', () => {

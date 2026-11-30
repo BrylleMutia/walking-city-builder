@@ -12,18 +12,29 @@ export interface ServerNotice {
   body: string;
   created_at: string;
   read_at: string | null;
+  /** In-app route (`news`); servers from before `news_notifications` don't send it. */
+  link?: string | null;
 }
 
 export interface Notice {
   id: string;
-  /** `welcome` gets its own layout; any other kind shows title + body. */
+  /** `welcome` and `news` get their own layout; any other kind shows title + body. */
   kind: string;
   title: string;
   body: string;
   /** ISO timestamps. */
   createdAt: string;
   readAt: string | null;
+  /**
+   * In-app route the notice points at (e.g. `/set/neon-harbor`), shaped like the
+   * server's check. Shape only: the screen still asks `reminderRoute()` whether
+   * the route is one the app may open.
+   */
+  link: string | null;
 }
+
+/** Same pattern as the server's `notifications.link` check. */
+export const NOTICE_LINK = /^\/[a-z0-9/_-]{1,80}$/;
 
 /** The server sends at most this many; the cache keeps the same. */
 export const MAX_NOTICES = 50;
@@ -33,6 +44,7 @@ const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isTime = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
+const isLink = (v: unknown): v is string => typeof v === 'string' && NOTICE_LINK.test(v);
 
 const byNewest = (a: Notice, b: Notice) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
 
@@ -57,6 +69,8 @@ export function sanitizeNotices(raw: unknown): Notice[] {
       body: n.body,
       createdAt: n.createdAt,
       readAt: isTime(n.readAt) ? n.readAt : null,
+      // A bad link only loses its button: the notice itself still shows.
+      link: isLink(n.link) ? n.link : null,
     });
   }
   return out.sort(byNewest).slice(0, MAX_NOTICES);
