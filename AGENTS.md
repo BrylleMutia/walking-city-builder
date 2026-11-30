@@ -304,7 +304,13 @@ The visual language follows a travel-app reference: **mint background, white rou
 - Original game content only — don't recreate existing games' names, art or characters.
 - `AnimatedCounter`, `Toaster`, `NotificationBell`, `DeleteButton`, `PasswordInput` and `OtpInput` follow Rare UI's designs (rareui.com) but are original React Native code written from its behaviour docs. Keep the credit comments, and never paste Rare UI source: its license (MIT + Commons Clause + attribution) forbids ports to other frameworks.
 - **Server-authoritative** game state with **anonymous** Supabase accounts (no login screen yet).
-- Only commit when the user asks. Never push.
+- **Git workflow** (decided 2026-11-30): **one GitHub issue = one branch = one PR.**
+  - `gh-issue`: turns requests into small, self-contained issues (templates in `.github/ISSUE_TEMPLATE/`; ask before creating them) and works an issue end to end: read it and earlier PRs → plan small tasks → post the approved plan as an issue comment → branch → build → test (§7) → PR with `Closes #n`. Work each issue in a fresh session; the issue and its plan comment carry the context.
+  - `gh-branch`: before changing anything, decide whether the request needs its own branch (one per feature, adjustment or fix group, named `feat/<issue>-topic`) and **ask before creating it**.
+  - `gh-pull`: when the user asks to merge or open a PR, make modular commits (one per change), push the branch and open a PR against `main`. The user reviews it (ideally `/code-review` in a fresh session) and merges by hand. Never merge, never push to `main`, never force-push.
+  - The skills live in `~/.claude/skills/` (Claude Code) and `~/.agents/skills/` (Codex); keep both copies identical.
+  - **`main` is protected on GitHub** (2026-11-30, admins included): changes land only through a PR whose CI check `Typecheck, lint, unit tests` passes; no direct pushes, force-pushes or deletion. No approval is required (solo repo). If that job is renamed in `ci.yml`, update the required check too, or every PR blocks.
+- Only commit when the user asks (asking to merge or open a PR counts). Push only as part of `gh-pull`.
 
 ---
 
