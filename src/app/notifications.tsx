@@ -1,15 +1,16 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AppText } from '../components/ui/AppText';
-import { IconButton, PillButton, formatNumber } from '../components/ui/kit';
+import { IconButton, PillButton, TextButton, formatNumber } from '../components/ui/kit';
 import { Screen } from '../components/ui/Screen';
 import { Tap } from '../components/ui/Tap';
 import { SET_LISTINGS } from '../data/sets';
+import { reminderRoute } from '../logic/reminders';
 import { stepsForWood } from '../state/gameLogic';
 import { timeAgo, unreadCount, welcomeNextStep, type Notice } from '../state/notifications';
 import { useGameStore } from '../state/useGameStore';
@@ -27,7 +28,8 @@ const CONTENT_OUT = FadeOut.duration(100);
 /**
  * The bell's list (from Home). Each notification stays unread until it's
  * tapped; tapping opens it in place and marks it read. The welcome opens into
- * a short walkthrough of the game loop and one suggested next step.
+ * a short walkthrough of the game loop and one suggested next step; news opens
+ * into its whole text and, when it links somewhere, a way there.
  */
 export default function NotificationsScreen() {
   const { notifications, markRead, cloud } = useGameStore(
@@ -68,9 +70,35 @@ export default function NotificationsScreen() {
   );
 }
 
+/** Icon and colours per kind; kinds the app doesn't know yet get the plain bell. */
+const KIND_LOOK: Record<string, { icon: MciName; bg: string; tint: string }> = {
+  welcome: { icon: 'hand-wave', bg: 'bg-accent-soft', tint: colors.accent.dark },
+  news: { icon: 'bullhorn-outline', bg: 'bg-sky-soft', tint: colors.ink.DEFAULT },
+};
+const DEFAULT_LOOK = { icon: 'bell-outline' as MciName, bg: 'bg-primary-soft', tint: colors.primary.dark };
+
+/**
+ * Where a news item's "Take a look" goes. The link comes from the server, so it
+ * passes the same allow-list as a tapped reminder; a link back to this list
+ * would go nowhere, so it gets no button either.
+ */
+function newsTarget(notice: Notice): string | null {
+  if (notice.kind !== 'news' || !notice.link) return null;
+  const route = reminderRoute({ route: notice.link });
+  return route === '/notifications' ? null : route;
+}
+
+/** Tabs switch in place (closing the list); a set page opens on top of it. */
+function openRoute(route: string) {
+  if (route.startsWith('/set/')) router.push(route as Href);
+  else router.navigate(route as Href);
+}
+
 function NoticeCard({ notice, expanded, onToggle }: { notice: Notice; expanded: boolean; onToggle: () => void }) {
   const unread = !notice.readAt;
   const welcome = notice.kind === 'welcome';
+  const look = KIND_LOOK[notice.kind] ?? DEFAULT_LOOK;
+  const target = newsTarget(notice);
   return (
     <Animated.View layout={RESIZE} className="bg-card rounded-card" style={cardShadow}>
       <Tap
@@ -80,14 +108,8 @@ function NoticeCard({ notice, expanded, onToggle }: { notice: Notice; expanded: 
         accessibilityLabel={`${notice.title}${unread ? ', unread' : ''}, ${expanded ? 'tap to close' : 'tap to open'}`}
         className="flex-row p-4"
       >
-        <View
-          className={`w-11 h-11 rounded-full items-center justify-center ${welcome ? 'bg-accent-soft' : 'bg-primary-soft'}`}
-        >
-          <MaterialCommunityIcons
-            name={welcome ? 'hand-wave' : 'bell-outline'}
-            size={22}
-            color={welcome ? colors.accent.dark : colors.primary.dark}
-          />
+        <View className={`w-11 h-11 rounded-full items-center justify-center ${look.bg}`}>
+          <MaterialCommunityIcons name={look.icon} size={22} color={look.tint} />
         </View>
         <View className="flex-1 ml-3">
           <View className="flex-row items-center">
@@ -117,6 +139,13 @@ function NoticeCard({ notice, expanded, onToggle }: { notice: Notice; expanded: 
       {welcome && expanded && (
         <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} className="px-4 pb-4">
           <WelcomeGuide />
+        </Animated.View>
+      )}
+
+      {/* Lined up under the text (16 padding + 44 icon + 12 gap). */}
+      {target && expanded && (
+        <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} className="pl-[72px] pr-4 -mt-2 items-start">
+          <TextButton label="Take a look" onPress={() => openRoute(target)} testID="notice-news-link" />
         </Animated.View>
       )}
     </Animated.View>
