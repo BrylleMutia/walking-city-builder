@@ -105,9 +105,23 @@ describe('steps', () => {
     expect(days).toHaveLength(7);
     expect(days.slice(-3).map((d) => d.steps)).toEqual([1000, 2000, 3000]);
     expect(days[0].steps).toBe(0);
-    expect(streak(s, today)).toBe(3);
-    // A new day with no steps yet does not break yesterday's streak.
-    expect(streak(rollDay(s, '2026-11-17'), new Date(2026, 10, 17))).toBe(3);
+  });
+
+  it('counts a streak only on days that reached the goal', () => {
+    let s = { ...initialData('2026-11-13'), goal: 2000 };
+    s = addSteps(s, 2500, '2026-11-13');
+    s = addSteps(s, 1999, '2026-11-14'); // one step short: breaks the run
+    s = addSteps(s, 2000, '2026-11-15');
+    s = addSteps(s, 3000, '2026-11-16');
+    const today = new Date(2026, 10, 16);
+    expect(streak(s, today)).toBe(2);
+    // A new day below the goal does not break yesterday's streak…
+    const next = addSteps(rollDay(s, '2026-11-17'), 500, '2026-11-17');
+    expect(streak(next, new Date(2026, 10, 17))).toBe(2);
+    // …and counts once it reaches the goal.
+    expect(streak(addSteps(next, 1500, '2026-11-17'), new Date(2026, 10, 17))).toBe(3);
+    // Two days without reaching it end the streak.
+    expect(streak(rollDay(s, '2026-11-18'), new Date(2026, 10, 18))).toBe(0);
   });
 
   it('summarises a week against the goal', () => {
