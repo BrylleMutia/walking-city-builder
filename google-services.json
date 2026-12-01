@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "606806304520",
+    "project_id": "stridewood",
+    "storage_bucket": "stridewood.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:606806304520:android:e2c0a652a1bee6ba876ebd",
+        "android_client_info": {
+          "package_name": "com.stridewood.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCiXGP05kNBG4zfq8o7Dks6Gl02Emydh1k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
