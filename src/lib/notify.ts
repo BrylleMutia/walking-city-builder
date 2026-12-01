@@ -1,5 +1,5 @@
 import { isRunningInExpoGo } from 'expo';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import Constants from 'expo-constants';
 import { LogBox, Platform } from 'react-native';
 
 import type { PlannedReminder, ReminderKind } from '../logic/reminders';
@@ -32,11 +32,12 @@ let channelReady: Promise<void> | null = null;
  * Loaded on first use: the module touches native code on import, which would tie every
  * importer of the store (tests included) to it. In Expo Go, importing it logs two
  * warnings about *remote* push, which we don't use; they'd sit over the screen as a
- * LogBox banner on every launch, so only those two are hidden there.
+ * LogBox banner on every launch, so only those two are hidden there (Expo Go detected
+ * as in `pushSupported()`).
  */
 function notifications(): ExpoNotifications | null {
   if (mod !== undefined) return mod;
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+  if (isRunningInExpoGo()) {
     LogBox.ignoreLogs([
       '`expo-notifications` functionality is not fully supported in Expo Go',
       '[expo-notifications] Push notifications (remote notifications) are unavailable in Expo Go',
