@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { Platform } from 'react-native';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { tilesPerCard } from '../data/items';
@@ -8,9 +9,10 @@ import { isAvatarId, type AvatarId } from '../data/avatars';
 import { getListing } from '../data/sets';
 import type { ItemId } from '../data/sets/types';
 import { setHapticsEnabled } from '../lib/haptics';
-import { askPermission } from '../lib/notify';
+import { askPermission, permissionStatus, pushSupported, pushToken } from '../lib/notify';
 import { setSoundEnabled } from '../lib/sound';
 import type { PackCard } from '../logic/openPack';
+import { pushPending, pushWanted, type PushSent } from '../logic/push';
 import { DEFAULT_NOTIFY, type NotifySettings } from '../logic/reminders';
 import * as api from './backend';
 import { BackendError, type BackendReason } from './backend';
@@ -113,6 +115,13 @@ interface GameStore extends G.GameData, Settings {
    * until the player buys a pack or can't afford one any more.
    */
   packReadyNotified: boolean;
+  /** Persisted: the player wants news as a push (the phone's setting, like `notify`). */
+  pushNews: boolean;
+  /**
+   * Persisted: the push token and news choice the server confirmed for this account.
+   * Differs from what's wanted → registered again on the next connect (like `profilePending`).
+   */
+  pushSent: PushSent | null;
 
   /** Signs in (anonymously), uploads steps walked offline, then loads the server state. */
   connect: () => Promise<void>;
@@ -203,6 +212,8 @@ interface GameStore extends G.GameData, Settings {
   /** "Not now" on the onboarding offer: asked, nothing scheduled. */
   declineReminders: () => void;
   setPackReadyNotified: (value: boolean) => void;
+  /** The News & updates switch: registers this phone's push token with news on/off (queued while offline). */
+  setPushNews: (on: boolean) => void;
   /** Optimistic: marks one notification read at once, then tells the server (queued while offline). */
   markNotificationRead: (id: string) => void;
 }
@@ -225,6 +236,11 @@ let offlineNoticeShown = false;
 let buying = 0;
 /** Bumped by every local change a refresh started earlier wouldn't include. */
 let localGen = 0;
+/** Push registration in flight, and whether the wish changed while it was out. */
+let pushing: Promise<void> | null = null;
+let pushAgain = false;
+/** Bumped when the phone's account changes, so a late push answer can't be credited to the new one. */
+let accountGen = 0;
 
 /** The server's profile is truth, except while a local change is still waiting to be sent. */
 const keepLocalProfile = <T extends G.GameData>(
@@ -299,6 +315,43 @@ export const useGameStore = create<GameStore>()(
         } catch (e) {
           if (e instanceof BackendError && e.reason === 'offline') set({ cloud: 'offline' });
           else drop();
+        }
+      };
+
+      /**
+       * Registers this phone's push token with the news choice when the server doesn't
+       * have exactly that yet. One at a time; a change made meanwhile runs once more.
+       * Offline (or any refusal) leaves it pending for the next connect. Nothing at all
+       * in Expo Go, where there's no token.
+       */
+      const syncPush = (): Promise<void> => {
+        if (pushing) {
+          pushAgain = true;
+          return pushing;
+        }
+        pushing = (async () => {
+          do {
+            pushAgain = false;
+            await registerPush();
+          } while (pushAgain);
+        })().finally(() => {
+          pushing = null;
+        });
+        return pushing;
+      };
+
+      const registerPush = async () => {
+        if (!pushSupported()) return;
+        const token = await pushToken();
+        if (!token) return;
+        const wanted = pushWanted(token, get().pushNews, await permissionStatus());
+        if (!pushPending(get().pushSent, wanted)) return;
+        const gen = accountGen;
+        try {
+          await api.registerPushToken(wanted.token, Platform.OS, wanted.news);
+          if (gen === accountGen) set({ pushSent: wanted });
+        } catch (e) {
+          if (e instanceof BackendError && e.reason === 'offline') set({ cloud: 'offline' });
         }
       };
 
@@ -481,6 +534,7 @@ export const useGameStore = create<GameStore>()(
        */
       const quietSync = async () => {
         await connecting?.catch(() => {});
+        await pushing?.catch(() => {});
         get().pauseLive();
         if (stepSyncTimer) clearTimeout(stepSyncTimer);
         stepSyncTimer = null;
@@ -493,6 +547,7 @@ export const useGameStore = create<GameStore>()(
        */
       const clearAccountData = (extra: Partial<GameStore>) => {
         localGen++;
+        accountGen++;
         inflightCity = [];
         offlineNoticeShown = false;
         set({
@@ -506,6 +561,8 @@ export const useGameStore = create<GameStore>()(
           notifications: [],
           notificationsReadPending: [],
           packReadyNotified: false,
+          // The next connect registers the token for the new account (the server moves it).
+          pushSent: null,
           ...extra,
         });
       };
@@ -549,6 +606,8 @@ export const useGameStore = create<GameStore>()(
         notify: DEFAULT_NOTIFY,
         notifyAsked: false,
         packReadyNotified: false,
+        pushNews: true,
+        pushSent: null,
 
         connect: () => {
           connecting ??= (async () => {
@@ -577,6 +636,8 @@ export const useGameStore = create<GameStore>()(
               if (get().profilePending) void pushProfile();
               // Notifications read while offline.
               void pushReads();
+              // This phone's push token: new, moved here from another account, or a changed choice.
+              void syncPush();
               offlineNoticeShown = false;
               if (toldOffline && queued > 0) {
                 toast.dismiss('city-offline');
@@ -684,6 +745,10 @@ export const useGameStore = create<GameStore>()(
           await pushReads();
           if (hasUnsynced()) return 'unsynced';
           await quietSync();
+          // No more pushes for this account on this phone. Best effort: if it fails,
+          // the new guest's registration moves the token away anyway.
+          const token = get().pushSent?.token ?? (await pushToken());
+          if (token) await api.unregisterPushToken(token).catch(() => {});
           await api.signOutDevice();
           // Back to a first launch: the intro slides (the route guard follows
           // `onboarded`) and the steps permission step. Settings stay.
@@ -919,10 +984,16 @@ export const useGameStore = create<GameStore>()(
             notify: { ...cur.notify, enabled: true, walk: true, packReady: true, expiring: true },
           }));
           requestReschedule();
+          // Permission just came: news (on by default) can reach this phone now.
+          if (get().cloud === 'online') void syncPush();
           return 'on';
         },
         declineReminders: () => set({ notifyAsked: true }),
         setPackReadyNotified: (packReadyNotified) => set({ packReadyNotified }),
+        setPushNews: (pushNews) => {
+          set({ pushNews });
+          if (get().cloud === 'online') void syncPush();
+        },
 
         markNotificationRead: (id) => {
           const cur = get();

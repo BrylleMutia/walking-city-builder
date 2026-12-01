@@ -15,6 +15,7 @@ import {
   type Placed,
 } from './gameLogic';
 import { DEFAULT_NOTIFY, REMINDER_PRESETS, type NotifySettings, type ReminderPreset } from '../logic/reminders';
+import { sanitizePushSent, type PushSent } from '../logic/push';
 import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
 
 /**
@@ -26,7 +27,7 @@ import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 10;
+export const CACHE_VERSION = 11;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -60,6 +61,10 @@ export interface CachedData extends GameData {
   notifyAsked: boolean;
   /** A pack-ready reminder was scheduled in this stretch (once until the next purchase). */
   packReadyNotified: boolean;
+  /** The player wants news as a push (the phone's setting; on until switched off). */
+  pushNews: boolean;
+  /** The push token and news choice the server confirmed for this account; null = register on the next connect. */
+  pushSent: PushSent | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -201,6 +206,8 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     notify: sanitizeNotify(r.notify),
     notifyAsked: bool(r.notifyAsked, false),
     packReadyNotified: bool(r.packReadyNotified, false),
+    pushNews: bool(r.pushNews, true),
+    pushSent: sanitizePushSent(r.pushSent),
   };
 }
 
@@ -237,6 +244,8 @@ export function toCache(s: CachedData): CachedData {
     notify: s.notify,
     notifyAsked: s.notifyAsked,
     packReadyNotified: s.packReadyNotified,
+    pushNews: s.pushNews,
+    pushSent: s.pushSent,
   };
 }
 
@@ -268,6 +277,8 @@ export function toCache(s: CachedData): CachedData {
  *   `notifyAsked` and `packReadyNotified` (sanitize fills them in).
  * - 10: news in the bell (server migration `news_notifications`): every cached
  *   notice gets a `link`, null until the next sync brings the server's.
+ * - 11: push tokens (server migration `push_tokens`): adds `pushNews` (on) and
+ *   `pushSent` (null, so the next connect registers). Sanitize fills them in.
  *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {

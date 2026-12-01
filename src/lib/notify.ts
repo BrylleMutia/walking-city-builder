@@ -1,15 +1,18 @@
+import { isRunningInExpoGo } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { LogBox, Platform } from 'react-native';
 
 import type { PlannedReminder, ReminderKind } from '../logic/reminders';
 
 /**
- * Local notifications (the reminders planned by `logic/reminders.ts`). The only file
- * that touches expo-notifications. Like `sound.ts`: the module loads on first use,
- * every call fails silently, and a phone without notifications simply gets none.
+ * Local notifications (the reminders planned by `logic/reminders.ts`) and the push
+ * token. The only file that touches expo-notifications. Like `sound.ts`: the module
+ * loads on first use, every call fails silently, and a phone without notifications
+ * simply gets none.
  *
- * Remote push is out (it doesn't work in Expo Go on Android); local notifications
- * work in Expo Go and in the dev build.
+ * Local notifications work in Expo Go and in the dev build. Remote push needs the
+ * Android app build (FCM via `google-services.json`): Expo Go can't receive it, so
+ * `pushToken()` is null there and nothing push-related loads.
  */
 
 type ExpoNotifications = typeof import('expo-notifications');
@@ -102,6 +105,41 @@ export async function askPermission(): Promise<PermissionStatus> {
   } catch {
     return 'unavailable';
   }
+}
+
+/**
+ * Whether this app can receive push at all: the Android app build only (Expo Go on
+ * Android dropped remote push; iOS has no build yet). Expo Go on SDK 58 reports
+ * `executionEnvironment: 'bare'`, so the check looks for its native module instead.
+ */
+export function pushSupported(): boolean {
+  return Platform.OS === 'android' && !isRunningInExpoGo();
+}
+
+let tokenRequest: Promise<string | null> | null = null;
+
+/**
+ * This install's Expo push token, or null (Expo Go, no project id, no network, FCM not
+ * set up…). Asked once per app run: the token is stable per install, and asking hits
+ * Expo's servers. A failure is forgotten, so the next call tries again.
+ */
+export function pushToken(): Promise<string | null> {
+  if (!pushSupported()) return Promise.resolve(null);
+  tokenRequest ??= (async () => {
+    const n = notifications();
+    const projectId: unknown = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    if (!n || typeof projectId !== 'string') return null;
+    try {
+      const { data } = await n.getExpoPushTokenAsync({ projectId });
+      return typeof data === 'string' && data.length > 0 ? data : null;
+    } catch {
+      return null;
+    }
+  })().then((token) => {
+    if (!token) tokenRequest = null;
+    return token;
+  });
+  return tokenRequest;
 }
 
 /**

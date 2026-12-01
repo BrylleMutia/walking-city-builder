@@ -28,6 +28,8 @@ describe('sanitizeCache', () => {
         notify: DEFAULT_NOTIFY,
         notifyAsked: false,
         packReadyNotified: false,
+        pushNews: true,
+        pushSent: null,
       });
     }
   });
@@ -85,6 +87,8 @@ describe('sanitizeCache', () => {
       },
       notifyAsked: true,
       packReadyNotified: true,
+      pushNews: false,
+      pushSent: { token: 'ExponentPushToken[abc]', news: false },
     };
     expect(sanitizeCache(good, TODAY)).toEqual(good);
   });
@@ -333,6 +337,16 @@ describe('migrateCache', () => {
       migrateCache({ ...initialData(TODAY), notifications: [{ ...notice, link: '/shop' }] }, CACHE_VERSION, TODAY)
         .notifications[0].link,
     ).toBe('/shop');
+  });
+
+  it('adds the v11 push fields: news on, nothing registered yet', () => {
+    expect(migrateCache({ ...initialData(TODAY) }, 10, TODAY)).toMatchObject({ pushNews: true, pushSent: null });
+    const sent = { token: 'ExponentPushToken[abc]', news: false };
+    expect(migrateCache({ ...initialData(TODAY), pushNews: false, pushSent: sent }, CACHE_VERSION, TODAY)).toMatchObject({
+      pushNews: false,
+      pushSent: sent,
+    });
+    expect(sanitizeCache({ pushNews: 'no', pushSent: { token: 42 } }, TODAY)).toMatchObject({ pushNews: true, pushSent: null });
   });
 
   it('repairs broken reminder settings', () => {
