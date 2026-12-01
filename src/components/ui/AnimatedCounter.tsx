@@ -4,6 +4,7 @@ import Animated, {
   FadeIn,
   FadeOut,
   interpolate,
+  LayoutAnimationConfig,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -115,33 +116,41 @@ export const AnimatedCounter = memo(function AnimatedCounter({
         0808
       </Text>
       {prefix ? <Text style={textStyle}>{prefix}</Text> : null}
-      {columns.map((c) =>
-        c.kind === "digit" ? (
-          <Animated.View
-            key={c.key}
-            entering={FadeIn.duration(220)}
-            exiting={FadeOut.duration(160)}
-            layout={LAYOUT}
-          >
-            <DigitWheel
-              target={c.target}
-              width={digitWidth}
-              height={lineHeight}
-              textStyle={textStyle}
-              duration={duration}
-            />
-          </Animated.View>
-        ) : (
-          <Animated.View
-            key={c.key}
-            entering={FadeIn.duration(220)}
-            exiting={FadeOut.duration(160)}
-            layout={LAYOUT}
-          >
-            <Text style={textStyle}>{c.char}</Text>
-          </Animated.View>
-        ),
-      )}
+      {/* Only places gained later fade in; the number a counter mounts with is
+          just there. That fade could also get stuck: the measuring run above
+          resizes the columns right after mount (e.g. 9 → 10 dp), and their
+          layout transition then interrupts the fade. On a cold start under the
+          splash screen with production JS, that left the columns at opacity 0
+          (the Home wallet chip rendered blank). */}
+      <LayoutAnimationConfig skipEntering>
+        {columns.map((c) =>
+          c.kind === "digit" ? (
+            <Animated.View
+              key={c.key}
+              entering={FadeIn.duration(220)}
+              exiting={FadeOut.duration(160)}
+              layout={LAYOUT}
+            >
+              <DigitWheel
+                target={c.target}
+                width={digitWidth}
+                height={lineHeight}
+                textStyle={textStyle}
+                duration={duration}
+              />
+            </Animated.View>
+          ) : (
+            <Animated.View
+              key={c.key}
+              entering={FadeIn.duration(220)}
+              exiting={FadeOut.duration(160)}
+              layout={LAYOUT}
+            >
+              <Text style={textStyle}>{c.char}</Text>
+            </Animated.View>
+          ),
+        )}
+      </LayoutAnimationConfig>
       {suffix ? <Text style={textStyle}>{suffix}</Text> : null}
     </View>
   );
