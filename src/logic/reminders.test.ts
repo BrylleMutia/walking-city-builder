@@ -300,6 +300,11 @@ describe('tap routes', () => {
     }
   });
 
+  it('opens a pushed news item the same way (push-news sends { route, kind })', () => {
+    expect(reminderRoute({ route: '/notifications', kind: 'news' })).toBe('/notifications');
+    expect(reminderRoute({ route: '/set/blossom-gardens', kind: 'news' })).toBe('/set/blossom-gardens');
+  });
+
   it('accepts every route the planner produces', () => {
     const plan = planReminders(snap({ balance: 300 }), ALL_ON, NOW);
     expect(plan.every((r) => reminderRoute({ route: r.route }) === r.route)).toBe(true);

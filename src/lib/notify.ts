@@ -18,6 +18,8 @@ import type { PlannedReminder, ReminderKind } from '../logic/reminders';
 type ExpoNotifications = typeof import('expo-notifications');
 
 export const REMINDER_CHANNEL = 'reminders';
+/** Pushed news (#17): the push-news Edge Function sends with this `channelId`. */
+export const NEWS_CHANNEL = 'news';
 /** Every id this app schedules starts with one of these, so we never cancel anything else. */
 const OUR_KINDS: readonly ReminderKind[] = ['walk', 'packReady', 'expiring'];
 
@@ -117,6 +119,28 @@ export function pushSupported(): boolean {
 }
 
 let tokenRequest: Promise<string | null> | null = null;
+let newsChannelReady: Promise<void> | null = null;
+
+/**
+ * The channel news pushes arrive on, so the player can turn news off (or down) in the
+ * phone's settings without losing reminders. It must exist before the first push:
+ * Android files a push for a missing channel under Expo's fallback channel. Same
+ * quiet style as reminders (shown in the list, no sound); fixed once created.
+ */
+function ensureNewsChannel(n: ExpoNotifications): Promise<void> {
+  newsChannelReady ??= n
+    .setNotificationChannelAsync(NEWS_CHANNEL, {
+      name: 'News & updates',
+      description: 'New sets and features, now and then',
+      importance: n.AndroidImportance.DEFAULT,
+      sound: null,
+    })
+    .then(() => undefined)
+    .catch(() => {
+      newsChannelReady = null;
+    });
+  return newsChannelReady;
+}
 
 /**
  * This install's Expo push token, or null (Expo Go, no project id, no network, FCM not
@@ -129,6 +153,7 @@ export function pushToken(): Promise<string | null> {
     const n = notifications();
     const projectId: unknown = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!n || typeof projectId !== 'string') return null;
+    await ensureNewsChannel(n);
     try {
       const { data } = await n.getExpoPushTokenAsync({ projectId });
       return typeof data === 'string' && data.length > 0 ? data : null;
