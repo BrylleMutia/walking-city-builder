@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import { Linking, Platform } from 'react-native';
 
 /** Reads step totals from Health Connect. */
@@ -18,9 +18,13 @@ const ASKED_KEY = 'stridewood/health-connect-asked';
 
 type HealthConnect = typeof import('react-native-health-connect');
 
-/** The library, or null where it can't run (Expo Go, iOS). See connectHealthConnect for why it's required lazily. */
+/**
+ * The library, or null where it can't run (Expo Go, iOS). See connectHealthConnect for why
+ * it's required lazily. Expo Go on SDK 58 reports `executionEnvironment: 'bare'`, so Expo Go
+ * is detected by its native module (`isRunningInExpoGo`), not by `expo-constants`.
+ */
 function library(): HealthConnect | null {
-  if (Platform.OS !== 'android' || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return null;
+  if (Platform.OS !== 'android' || isRunningInExpoGo()) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('react-native-health-connect') as HealthConnect;
