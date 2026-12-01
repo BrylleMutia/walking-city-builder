@@ -351,6 +351,7 @@ export const useGameStore = create<GameStore>()(
           await api.registerPushToken(wanted.token, Platform.OS, wanted.news);
           if (gen === accountGen) set({ pushSent: wanted });
         } catch (e) {
+          if (__DEV__) console.warn('[push] register_push_token failed:', e instanceof BackendError ? e.reason : e);
           if (e instanceof BackendError && e.reason === 'offline') set({ cloud: 'offline' });
         }
       };
