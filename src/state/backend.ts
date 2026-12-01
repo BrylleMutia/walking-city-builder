@@ -22,6 +22,8 @@ export type BackendReason =
   | 'last_city'
   | 'city_not_found'
   | 'invalid_name'
+  // Push tokens
+  | 'invalid_push_token'
   // Email sign-up (guest -> email account)
   | 'email_invalid'
   | 'email_taken'
@@ -52,6 +54,7 @@ const KNOWN: BackendReason[] = [
   'last_city',
   'city_not_found',
   'invalid_name',
+  'invalid_push_token',
   'not_authenticated',
 ];
 
@@ -274,6 +277,19 @@ export function updateProfile(profile: { displayName: string; goal: number; avat
 /** Marks the player's listed notifications read; returns how many changed (other ids are ignored). */
 export function markNotificationsRead(ids: string[]) {
   return rpc<number>(supabase.rpc('mark_notifications_read', { p_ids: ids }));
+}
+
+/**
+ * Saves this phone's push token for the signed-in player with their news choice.
+ * A token registered by another account (same phone) moves to this one.
+ */
+export function registerPushToken(token: string, platform: string, news: boolean) {
+  return rpc<null>(supabase.rpc('register_push_token', { p_token: token, p_platform: platform, p_news: news }));
+}
+
+/** Forgets this phone's push token for the signed-in player (sign-out). */
+export function unregisterPushToken(token: string) {
+  return rpc<boolean>(supabase.rpc('unregister_push_token', { p_token: token }));
 }
 
 export function resetProgress() {

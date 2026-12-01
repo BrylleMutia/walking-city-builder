@@ -104,6 +104,14 @@ export type Database = {
         Update: { avatar_id?: string; balance?: number; created_at?: string; display_name?: string; id?: string; is_tester?: boolean; lifetime_steps?: number; packs_opened?: number; step_goal?: number; updated_at?: string }
         Relationships: []
       }
+      push_tokens: {
+        Row: { news: boolean; platform: string; token: string; updated_at: string; user_id: string }
+        Insert: { news?: boolean; platform: string; token: string; updated_at?: string; user_id: string }
+        Update: { news?: boolean; platform?: string; token?: string; updated_at?: string; user_id?: string }
+        Relationships: [
+          { foreignKeyName: "push_tokens_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
       rarities: {
         Row: { id: string; tier: number; weight: number }
         Insert: { id: string; tier: number; weight: number }
@@ -130,12 +138,14 @@ export type Database = {
       place_item:
         | { Args: { p_city_id: string; p_item_id: string; p_x: number; p_y: number }; Returns: Json }
         | { Args: { p_item_id: string; p_x: number; p_y: number }; Returns: Json }
+      register_push_token: { Args: { p_news: boolean; p_platform: string; p_token: string }; Returns: undefined }
       remove_item:
         | { Args: { p_city_id: string; p_x: number; p_y: number }; Returns: Json }
         | { Args: { p_x: number; p_y: number }; Returns: Json }
       rename_city: { Args: { p_city_id: string; p_name: string }; Returns: Json }
       reset_progress: { Args: never; Returns: Json }
       sync_steps: { Args: { p_day: string; p_steps: number }; Returns: Json }
+      unregister_push_token: { Args: { p_token: string }; Returns: boolean }
       update_profile: { Args: { p_avatar_id?: string; p_display_name?: string; p_step_goal?: number }; Returns: Json }
     }
     Enums: { [_ in never]: never }
