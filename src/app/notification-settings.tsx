@@ -1,10 +1,11 @@
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import { Linking, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReminderTimeChips } from '../components/reminders/ReminderTimeChips';
+import { useNewsSwitch } from '../components/reminders/useNewsSwitch';
 import { useReminderSwitch } from '../components/reminders/useReminderSwitch';
 import { AppText } from '../components/ui/AppText';
 import { Card, IconButton, TextButton, type FeatherName } from '../components/ui/kit';
@@ -57,21 +58,7 @@ export default function NotificationSettings() {
                 Not available
               </AppText>
             ) : state === 'blocked' ? (
-              <View className="flex-row items-center">
-                <AppText weight="semi" tone="soft" className="text-xs mr-2">
-                  Off in phone settings
-                </AppText>
-                <Tap
-                  onPress={() => Linking.openSettings().catch(() => {})}
-                  testID="notify-open-settings"
-                  haptics="tick"
-                  className="bg-primary-soft rounded-chip px-3 py-1.5"
-                >
-                  <AppText weight="strong" tone="primary" className="text-xs">
-                    Open
-                  </AppText>
-                </Tap>
-              </View>
+              <OffInPhoneSettings testID="notify-open-settings" />
             ) : (
               <Switch
                 value={on}
@@ -124,9 +111,72 @@ export default function NotificationSettings() {
           </Card>
         </View>
 
+        <NewsCard />
+
         {/* Dev builds: check delivery and tap routing by hand (taps need the dev build, see AGENTS.md). */}
         {__DEV__ ? <TextButton label="Send a test reminder" onPress={sendTestReminder} testID="notify-test" /> : null}
       </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * News as a push (#16), apart from the reminders: it comes from the server, so it
+ * needs the app build (Expo Go can't receive push) but not the Reminders switch.
+ */
+function NewsCard() {
+  const { state, toggle } = useNewsSwitch();
+  const unsupported = state === 'unsupported';
+  return (
+    <Card className="px-4">
+      <View className="flex-row items-center py-3.5">
+        <View className="w-9 h-9 rounded-full items-center justify-center bg-mint-soft">
+          <MaterialCommunityIcons name="bullhorn-outline" size={17} color={colors.primary.dark} />
+        </View>
+        <View className="flex-1 ml-3 mr-2">
+          <AppText weight="strong" className="text-base">
+            News & updates
+          </AppText>
+          <AppText tone="soft" className="text-xs mt-0.5">
+            {unsupported ? 'Needs the Stridewood app build' : 'New sets and features, now and then'}
+          </AppText>
+        </View>
+        {state === 'blocked' ? (
+          <OffInPhoneSettings testID="notify-news-open-settings" />
+        ) : (
+          <Switch
+            value={state === 'on'}
+            disabled={unsupported}
+            style={{ opacity: unsupported ? 0.45 : 1 }}
+            onValueChange={(v) => void toggle(v)}
+            trackColor={{ true: colors.primary.DEFAULT, false: colors.line }}
+            thumbColor="#FFFFFF"
+            accessibilityLabel="News & updates"
+            testID="notify-news"
+          />
+        )}
+      </View>
+    </Card>
+  );
+}
+
+/** Only the phone's settings can allow notifications again once refused. */
+function OffInPhoneSettings({ testID }: { testID: string }) {
+  return (
+    <View className="flex-row items-center">
+      <AppText weight="semi" tone="soft" className="text-xs mr-2">
+        Off in phone settings
+      </AppText>
+      <Tap
+        onPress={() => Linking.openSettings().catch(() => {})}
+        testID={testID}
+        haptics="tick"
+        className="bg-primary-soft rounded-chip px-3 py-1.5"
+      >
+        <AppText weight="strong" tone="primary" className="text-xs">
+          Open
+        </AppText>
+      </Tap>
     </View>
   );
 }
