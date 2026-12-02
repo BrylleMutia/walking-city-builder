@@ -158,7 +158,9 @@ export function pushToken(): Promise<string | null> {
     try {
       const { data } = await n.getExpoPushTokenAsync({ projectId });
       return typeof data === 'string' && data.length > 0 ? data : null;
-    } catch {
+    } catch (e) {
+      // Dev builds: say why (FCM not set up, a restricted API key → 403, offline…).
+      if (__DEV__) console.warn('[push] no Expo push token:', e instanceof Error ? e.message : e);
       return null;
     }
   })().then((token) => {
