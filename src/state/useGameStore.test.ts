@@ -1054,6 +1054,43 @@ describe('push token', () => {
     expect(mocked.registerPushToken).toHaveBeenCalledTimes(1);
   });
 
+  it('registers as soon as it has a session, before the steps go up', async () => {
+    useGameStore.setState({ stepsToday: 1200 });
+
+    await useGameStore.getState().connect();
+    await flush();
+
+    // It starts first (asking for the token); the two then run side by side.
+    expect(mocked.syncSteps).toHaveBeenCalled();
+    expect(jest.mocked(pushToken).mock.invocationCallOrder[0]).toBeLessThan(
+      mocked.syncSteps.mock.invocationCallOrder[0],
+    );
+    expect(mocked.registerPushToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('registers even when the state download fails', async () => {
+    mocked.fetchState.mockRejectedValueOnce(offline());
+
+    await useGameStore.getState().connect();
+    await flush();
+
+    expect(useGameStore.getState().cloud).toBe('offline');
+    expect(mocked.registerPushToken).toHaveBeenCalledTimes(1);
+    expect(useGameStore.getState().pushSent).toEqual({ token: TOKEN, news: true });
+  });
+
+  it('registers even when the step sync fails', async () => {
+    useGameStore.setState({ stepsToday: 1200 });
+    mocked.syncSteps.mockRejectedValueOnce(new Error('boom'));
+
+    await useGameStore.getState().connect();
+    await flush();
+
+    expect(mocked.fetchState).not.toHaveBeenCalled();
+    expect(mocked.registerPushToken).toHaveBeenCalledTimes(1);
+    expect(useGameStore.getState().pushSent).toEqual({ token: TOKEN, news: true });
+  });
+
   it('registers news off while the phone does not allow notifications', async () => {
     jest.mocked(permissionStatus).mockResolvedValue('undetermined');
 
