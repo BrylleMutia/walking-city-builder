@@ -139,7 +139,7 @@ export type Database = {
         | { Args: { p_city_id: string; p_from_x: number; p_from_y: number; p_to_x: number; p_to_y: number }; Returns: Json }
         | { Args: { p_from_x: number; p_from_y: number; p_to_x: number; p_to_y: number }; Returns: Json }
       // Service role only (the push-news Edge Function), guarded by the Vault secret.
-      news_push_tokens: { Args: { p_secret: string }; Returns: { token: string }[] }
+      news_push_tokens: { Args: { p_secret: string; p_user_id?: string }; Returns: { token: string }[] }
       place_item:
         | { Args: { p_city_id: string; p_item_id: string; p_x: number; p_y: number }; Returns: Json }
         | { Args: { p_item_id: string; p_x: number; p_y: number }; Returns: Json }
