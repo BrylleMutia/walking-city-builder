@@ -128,6 +128,8 @@ export type Database = {
       clear_city: { Args: { p_city_id: string }; Returns: Json }
       create_city: { Args: { p_name?: string }; Returns: Json }
       delete_city: { Args: { p_city_id: string }; Returns: Json }
+      // Service role only (push-news receipts, #43), guarded by the Vault secret.
+      due_push_tickets: { Args: { p_limit?: number; p_secret: string }; Returns: { id: string }[] }
       forget_push_tokens: { Args: { p_secret: string; p_tokens: string[] }; Returns: number }
       get_city: { Args: { p_city_id: string }; Returns: Json }
       get_my_state: { Args: { p_city_id?: string; p_since?: string }; Returns: Json }
@@ -147,6 +149,8 @@ export type Database = {
         | { Args: { p_x: number; p_y: number }; Returns: Json }
       rename_city: { Args: { p_city_id: string; p_name: string }; Returns: Json }
       reset_progress: { Args: never; Returns: Json }
+      save_push_tickets: { Args: { p_secret: string; p_tickets: Json }; Returns: number }
+      settle_push_tickets: { Args: { p_checked: string[]; p_dead: string[]; p_secret: string }; Returns: number }
       sync_steps: { Args: { p_day: string; p_steps: number }; Returns: Json }
       unregister_push_token: { Args: { p_token: string }; Returns: boolean }
       update_profile: { Args: { p_avatar_id?: string; p_display_name?: string; p_step_goal?: number }; Returns: Json }
