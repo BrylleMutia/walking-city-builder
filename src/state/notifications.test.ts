@@ -98,6 +98,13 @@ describe('read state', () => {
     expect(merged.find((n) => n.id === id(2))?.readAt).toBe('2026-11-25T00:00:00Z');
     expect(unreadCount(merged)).toBe(1);
   });
+
+  it('a refresh drops a cached notice the server no longer has, even with a queued read', () => {
+    // The cache held rows 1–3; row 2 was a news item since withdrawn (#48).
+    const merged = mergeServerNotices([row(1), row(3)], [id(2)], '2026-11-25T00:00:00Z');
+    expect(merged.map((n) => n.id)).toEqual([id(3), id(1)]);
+    expect(unreadCount(merged)).toBe(2);
+  });
 });
 
 describe('timeAgo', () => {
