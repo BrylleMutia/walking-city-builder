@@ -72,9 +72,9 @@ export type Database = {
         ]
       }
       notifications: {
-        Row: { body: string; created_at: string; id: string; kind: string; link: string | null; read_at: string | null; title: string; user_id: string }
-        Insert: { body: string; created_at?: string; id?: string; kind: string; link?: string | null; read_at?: string | null; title: string; user_id: string }
-        Update: { body?: string; created_at?: string; id?: string; kind?: string; link?: string | null; read_at?: string | null; title?: string; user_id?: string }
+        Row: { body: string; broadcast_id: string | null; created_at: string; id: string; kind: string; link: string | null; read_at: string | null; title: string; user_id: string }
+        Insert: { body: string; broadcast_id?: string | null; created_at?: string; id?: string; kind: string; link?: string | null; read_at?: string | null; title: string; user_id: string }
+        Update: { body?: string; broadcast_id?: string | null; created_at?: string; id?: string; kind?: string; link?: string | null; read_at?: string | null; title?: string; user_id?: string }
         Relationships: [
           { foreignKeyName: "notifications_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ]
@@ -143,6 +143,7 @@ export type Database = {
       place_item:
         | { Args: { p_city_id: string; p_item_id: string; p_x: number; p_y: number }; Returns: Json }
         | { Args: { p_item_id: string; p_x: number; p_y: number }; Returns: Json }
+      record_news_push: { Args: { p_broadcast_id: string; p_failed: number; p_removed: number; p_secret: string; p_sent: number }; Returns: boolean }
       register_push_token: { Args: { p_news: boolean; p_platform: string; p_token: string }; Returns: undefined }
       remove_item:
         | { Args: { p_city_id: string; p_x: number; p_y: number }; Returns: Json }

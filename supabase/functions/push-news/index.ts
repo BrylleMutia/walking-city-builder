@@ -7,7 +7,7 @@
 // news_push_tokens()/forget_push_tokens(), which refuse a wrong one, so the secret
 // lives only in the database.
 //
-// POST { title, body, link?, user_id? } → { sent, failed, removed }
+// POST { title, body, link?, user_id?, broadcast_id? } → { sent, failed, removed }
 // POST { action: 'receipts' } → { checked, missing, removed }
 //
 // Receipts (#43): a ticket only says Expo accepted the message. Whether Google or
@@ -18,6 +18,10 @@
 //
 // Test sends (#47): broadcast_news(…, p_user_id) adds `user_id`, and only that
 // player's phones with news on get the push. Same path otherwise, tickets included.
+//
+// Broadcast record (#48): broadcast_news() also sends `broadcast_id`, and the
+// result is written back with record_news_push() (private.news_broadcasts.push_result),
+// because pg_net drops its own copy of the response after a few hours.
 
 const EXPO_PUSH = 'https://exp.host/--/api/v2/push/send';
 const EXPO_RECEIPTS = 'https://exp.host/--/api/v2/push/getReceipts';
@@ -25,7 +29,7 @@ const EXPO_RECEIPTS = 'https://exp.host/--/api/v2/push/getReceipts';
 const CHUNK = 100;
 /** Same checks as the notifications table. */
 const LINK = /^\/[a-z0-9/_-]{1,80}$/;
-/** A player id (profiles.id), as broadcast_news sends it. */
+/** A player or broadcast id, as broadcast_news sends them. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Ticket = { status: 'ok' | 'error'; id?: string; message?: string; details?: { error?: string } };
@@ -126,7 +130,7 @@ Deno.serve(async (req) => {
   const secret = req.headers.get('x-push-secret') ?? '';
 
   const input = (await req.json().catch(() => null)) as
-    | { action?: unknown; title?: unknown; body?: unknown; link?: unknown; user_id?: unknown }
+    | { action?: unknown; title?: unknown; body?: unknown; link?: unknown; user_id?: unknown; broadcast_id?: unknown }
     | null;
   if (input?.action === 'receipts') return checkReceipts(secret);
 
@@ -135,10 +139,13 @@ Deno.serve(async (req) => {
   const link = typeof input?.link === 'string' ? input.link : null;
   // Absent or null = everyone; anything else must be a player id.
   const userId = input?.user_id ?? null;
+  // Absent or null = nothing to report back to (a push sent by hand from SQL).
+  const broadcastId = input?.broadcast_id ?? null;
   if (
     title.length < 1 || title.length > 80 || body.length < 1 || body.length > 500 ||
     (link !== null && !LINK.test(link)) ||
-    (userId !== null && (typeof userId !== 'string' || !UUID.test(userId)))
+    (userId !== null && (typeof userId !== 'string' || !UUID.test(userId))) ||
+    (broadcastId !== null && (typeof broadcastId !== 'string' || !UUID.test(broadcastId)))
   ) {
     return json({ error: 'invalid_news' }, 400);
   }
@@ -206,6 +213,22 @@ Deno.serve(async (req) => {
       await rpc<number>('save_push_tickets', { p_secret: secret, p_tickets: tickets });
     } catch (e) {
       console.error('save tickets', e);
+    }
+  }
+
+  // Only logged on failure too: the response below is the same either way.
+  if (broadcastId !== null) {
+    try {
+      const known = await rpc<boolean>('record_news_push', {
+        p_secret: secret,
+        p_broadcast_id: broadcastId,
+        p_sent: sent,
+        p_failed: failed,
+        p_removed: removed,
+      });
+      if (!known) console.error('record push: unknown broadcast', broadcastId);
+    } catch (e) {
+      console.error('record push', e);
     }
   }
 
