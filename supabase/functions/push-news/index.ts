@@ -7,7 +7,7 @@
 // news_push_tokens()/forget_push_tokens(), which refuse a wrong one, so the secret
 // lives only in the database.
 //
-// POST { title, body, link? } → { sent, failed, removed }
+// POST { title, body, link?, user_id? } → { sent, failed, removed }
 // POST { action: 'receipts' } → { checked, missing, removed }
 //
 // Receipts (#43): a ticket only says Expo accepted the message. Whether Google or
@@ -15,6 +15,9 @@
 // accepted ticket is saved (save_push_tickets), and private.check_push_receipts()
 // (pg_cron, every 15 min, only while a ticket is due) calls back with
 // `action: 'receipts'` to delete the tokens a receipt reports DeviceNotRegistered.
+//
+// Test sends (#47): broadcast_news(…, p_user_id) adds `user_id`, and only that
+// player's phones with news on get the push. Same path otherwise, tickets included.
 
 const EXPO_PUSH = 'https://exp.host/--/api/v2/push/send';
 const EXPO_RECEIPTS = 'https://exp.host/--/api/v2/push/getReceipts';
@@ -22,6 +25,8 @@ const EXPO_RECEIPTS = 'https://exp.host/--/api/v2/push/getReceipts';
 const CHUNK = 100;
 /** Same checks as the notifications table. */
 const LINK = /^\/[a-z0-9/_-]{1,80}$/;
+/** A player id (profiles.id), as broadcast_news sends it. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Ticket = { status: 'ok' | 'error'; id?: string; message?: string; details?: { error?: string } };
 type Receipt = { status: 'ok' | 'error'; message?: string; details?: { error?: string } };
@@ -121,20 +126,26 @@ Deno.serve(async (req) => {
   const secret = req.headers.get('x-push-secret') ?? '';
 
   const input = (await req.json().catch(() => null)) as
-    | { action?: unknown; title?: unknown; body?: unknown; link?: unknown }
+    | { action?: unknown; title?: unknown; body?: unknown; link?: unknown; user_id?: unknown }
     | null;
   if (input?.action === 'receipts') return checkReceipts(secret);
 
   const title = typeof input?.title === 'string' ? input.title : '';
   const body = typeof input?.body === 'string' ? input.body : '';
   const link = typeof input?.link === 'string' ? input.link : null;
-  if (title.length < 1 || title.length > 80 || body.length < 1 || body.length > 500 || (link !== null && !LINK.test(link))) {
+  // Absent or null = everyone; anything else must be a player id.
+  const userId = input?.user_id ?? null;
+  if (
+    title.length < 1 || title.length > 80 || body.length < 1 || body.length > 500 ||
+    (link !== null && !LINK.test(link)) ||
+    (userId !== null && (typeof userId !== 'string' || !UUID.test(userId)))
+  ) {
     return json({ error: 'invalid_news' }, 400);
   }
 
   let tokens: string[];
   try {
-    tokens = (await rpc<{ token: string }[]>('news_push_tokens', { p_secret: secret })).map((r) => r.token);
+    tokens = (await rpc<{ token: string }[]>('news_push_tokens', { p_secret: secret, p_user_id: userId })).map((r) => r.token);
   } catch (e) {
     if (e instanceof Forbidden) return json({ error: 'forbidden' }, 401);
     console.error(e);
