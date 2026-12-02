@@ -615,6 +615,13 @@ export const useGameStore = create<GameStore>()(
             set({ cloud: 'connecting' });
             try {
               const userId = await api.ensureSession();
+              // This phone's push token (new, moved here from another account, or a
+              // changed choice) needs only the session, so it goes first: the steps,
+              // city queue and download below take seconds, and a failure in any of
+              // them must not skip it for this open (#44). A registration cut off as
+              // `offline` while this connect is still running is overruled by the
+              // `online` below, which proves the server was reachable.
+              void syncPush();
               set({ accountEmail: await api.getAccountEmail() });
               // Credit steps walked while offline (the server keeps the max per day,
               // so re-sending is harmless), then take the server's state as truth.
@@ -637,8 +644,6 @@ export const useGameStore = create<GameStore>()(
               if (get().profilePending) void pushProfile();
               // Notifications read while offline.
               void pushReads();
-              // This phone's push token: new, moved here from another account, or a changed choice.
-              void syncPush();
               offlineNoticeShown = false;
               if (toldOffline && queued > 0) {
                 toast.dismiss('city-offline');
