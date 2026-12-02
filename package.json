@@ -61,6 +61,10 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
-    "globalSetup": "./jest.global-setup.js"
+    "globalSetup": "./jest.global-setup.js",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/.claude/"
+    ]
   }
 }
