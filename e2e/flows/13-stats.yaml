@@ -1,0 +1,46 @@
+# Profile → "Your stats": the page opens with its Walking and Collection & town
+# sections, and the back button returns to Profile. Runs after 10-cities, so
+# there are steps, opened packs and buildings to count (the numbers themselves
+# are covered by src/logic/stats.test.ts).
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-profile
+# The tab keeps its scroll position, so return to the top first.
+- scrollUntilVisible:
+    element:
+      id: open-stats
+    direction: UP
+- assertVisible: "Lifetime steps"
+- tapOn:
+    id: open-stats
+
+- assertVisible: "Your stats"
+- assertVisible:
+    id: stats-walking
+- assertVisible:
+    id: stats-lifetime
+- assertVisible:
+    id: stats-streak
+- assertVisible: "Last 30 days"
+- assertVisible:
+    id: stats-goal-days
+- waitForAnimationToEnd
+- takeScreenshot: 13-stats-walking
+
+- scrollUntilVisible:
+    element:
+      id: stats-lots
+    direction: DOWN
+- assertVisible: "Collection & town"
+- assertVisible:
+    id: stats-set-cozy-downtown
+- assertVisible:
+    id: stats-packs
+- waitForAnimationToEnd
+- takeScreenshot: 13-stats-collection
+
+- tapOn:
+    id: stats-back
+- assertVisible:
+    id: open-stats
