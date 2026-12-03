@@ -133,6 +133,7 @@ export type Database = {
       forget_push_tokens: { Args: { p_secret: string; p_tokens: string[] }; Returns: number }
       get_city: { Args: { p_city_id: string }; Returns: Json }
       get_my_state: { Args: { p_city_id?: string; p_since?: string }; Returns: Json }
+      get_my_stats: { Args: never; Returns: Json }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: number }
       // The overloads without p_city_id act on the first city (apps from before multi_city).
       move_item:
