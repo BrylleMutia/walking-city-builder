@@ -1,22 +1,32 @@
-# The bell on Home: a fresh (or reset) player has one unread welcome; opening
-# it shows the walkthrough and marks it read, and the dot goes away.
+# The bell on Home: a reset player's welcome is unread; opening it shows the
+# walkthrough and marks it read.
 # Runs right after 00-reset (reset re-arms the welcome, 300 Wood, no packs).
+# Reset doesn't touch news, so any broadcast the account has also counts as
+# unread: check the welcome row's own label, never the total (#60). Each row's
+# label is "<title>, unread, tap to open" until it's read.
 appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-index
 - assertVisible:
     id: home-notifications
-    text: "Notifications, 1 unread"
+    text: "Notifications, [1-9][0-9]* unread"
 - takeScreenshot: 11-home-bell-unread
 
 - tapOn:
     id: home-notifications
 - assertVisible: "Notifications"
-- assertVisible: "1 new"
-- assertVisible: "Welcome to Stridewood!"
 - assertVisible:
-    id: notice-unread-dot
+    id: notifications-unread
+    text: "[1-9][0-9]* new"
+# Newer news sits above the welcome.
+- scrollUntilVisible:
+    element:
+      id: notice-welcome
+    direction: DOWN
+- assertVisible:
+    id: notice-welcome
+    text: "Welcome to Stridewood!, unread, tap to open"
 - takeScreenshot: 11-notifications-list
 
 # Open the welcome: walkthrough + next step, and it's read.
@@ -24,12 +34,14 @@ appId: host.exp.exponent
     id: notice-welcome
 - assertVisible:
     id: welcome-guide
-- assertVisible: "You’re all caught up"
-- assertNotVisible:
-    id: notice-unread-dot
-- assertVisible: "4. Build your town"
 - assertVisible:
-    id: welcome-cta
+    id: notice-welcome
+    text: "Welcome to Stridewood!, tap to close"
+- assertVisible: "4. Build your town"
+- scrollUntilVisible:
+    element:
+      id: welcome-cta
+    direction: DOWN
 # The label is a child of the button, so check it on its own.
 - assertVisible: "Open the shop"
 - waitForAnimationToEnd
@@ -40,12 +52,18 @@ appId: host.exp.exponent
     id: welcome-cta
 - assertVisible: "Pack shop"
 
-# Back on Home the dot is gone.
+# Back on Home and into the list again: the welcome stayed read.
 - tapOn:
     id: tab-index
-- assertVisible:
+- tapOn:
     id: home-notifications
-    text: "Notifications"
-- assertNotVisible:
-    text: "Notifications, 1 unread"
-- takeScreenshot: 11-home-bell-read
+- scrollUntilVisible:
+    element:
+      id: notice-welcome
+    direction: DOWN
+- assertVisible:
+    id: notice-welcome
+    text: "Welcome to Stridewood!, tap to open"
+- takeScreenshot: 11-welcome-read
+- tapOn:
+    id: notifications-back

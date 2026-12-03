@@ -30,7 +30,7 @@ The flows run in the order set in `config.yaml` and build on each other's state.
 | Flow | Checks |
 |---|---|
 | `00-reset` | Cold-starts Expo Go, loads the project, resets all data via Profile → Testing |
-| `11-notifications` | Runs right after the reset (which re-arms the welcome): Home bell reads "1 unread", the list shows the welcome, tapping it opens the walkthrough and marks it read, "Open the shop" goes to the Shop, the bell's dot is gone |
+| `11-notifications` | Runs right after the reset (which re-arms the welcome): Home bell shows unread, the welcome row is unread, tapping it opens the walkthrough and marks it read, "Open the shop" goes to the Shop, and the welcome is still read when the list opens again. Reset leaves news alone, so it checks the welcome row's own label (`…, unread, tap to open`), never the total count |
 | `01-tabs` | All four tabs render |
 | `02-steps` | "Walk +500" raises today's steps and the wallet |
 | `03-buy-and-open` | Buy a pack, tear it open, reseal it, tear it again, take the cards out, flick through all 5, summary |
