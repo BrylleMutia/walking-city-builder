@@ -33,7 +33,7 @@ export interface ReminderSettings {
 }
 
 /** The last-known state the plan is made from. */
-export type ReminderSnapshot = Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'goal' | 'balance'> & {
+export type ReminderSnapshot = Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'goal' | 'balance'> & {
   /** The balance a pack-ready reminder was last planned for (null: none since the last purchase). */
   packReadyNotifiedFor: number | null;
 };
@@ -86,13 +86,15 @@ export function planReminders(
   const inRange = (at: Date) => at.getTime() > now.getTime() && at.getTime() <= limit.getTime();
   const out: PlannedReminder[] = [];
 
-  // A snapshot from an earlier day: its count belongs to that day, and today has none yet.
+  // A snapshot from an earlier day: its count belongs to that day (and keeps the
+  // goal it ended with, like rollDay), and today has none yet.
   const stale = snapshot.dateKey !== todayKey;
   const stepsToday = stale ? 0 : snapshot.stepsToday;
   const days = {
     dateKey: todayKey,
     stepsToday,
     history: stale ? { ...snapshot.history, [snapshot.dateKey]: snapshot.stepsToday } : snapshot.history,
+    historyGoals: stale ? { ...snapshot.historyGoals, [snapshot.dateKey]: snapshot.goal } : snapshot.historyGoals,
     goal: snapshot.goal,
   };
   const goalMet = stepsToday >= snapshot.goal;
@@ -216,12 +218,15 @@ export const DEFAULT_NOTIFY: NotifySettings = {
  * notified for this balance", so it plans none, whatever the balance grew to.
  */
 export function reminderSnapshot(
-  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'goal' | 'balance'> & { packReadyNotified: boolean },
+  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'goal' | 'balance'> & {
+    packReadyNotified: boolean;
+  },
 ): ReminderSnapshot {
   return {
     dateKey: s.dateKey,
     stepsToday: s.stepsToday,
     history: s.history,
+    historyGoals: s.historyGoals,
     goal: s.goal,
     balance: s.balance,
     packReadyNotifiedFor: s.packReadyNotified ? s.balance : null,

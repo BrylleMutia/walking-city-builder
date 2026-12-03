@@ -25,6 +25,7 @@ function snap(over: Partial<ReminderSnapshot> = {}, now = NOW): ReminderSnapshot
     dateKey: dayKey(now),
     stepsToday: 0,
     history: {},
+    historyGoals: {},
     goal: 8000,
     balance: 0,
     packReadyNotifiedFor: null,
@@ -116,6 +117,21 @@ describe('walk reminders', () => {
       const s = snap({ dateKey: '2026-11-30', stepsToday: 9000, history: { '2026-11-29': 8000 } });
       const [today] = planReminders(s, ONLY('walk'), NOW);
       expect(today.id).toBe('walk-2026-12-01');
+      expect(today.title).toBe('Keep your 2-day streak going');
+    });
+
+    it('judges past days by their own goal, today by the current one', () => {
+      // The goal went from 6,000 to 10,000 today: the 3-day run still stands.
+      const history = { '2026-11-28': 6500, '2026-11-29': 6000, '2026-11-30': 7000 };
+      const historyGoals = { '2026-11-28': 6000, '2026-11-29': 6000, '2026-11-30': 6000 };
+      const [today] = planReminders(snap({ history, historyGoals, goal: 10000, stepsToday: 2000 }), ONLY('walk'), NOW);
+      expect(today.title).toBe('Keep your 3-day streak going');
+    });
+
+    it('freezes the goal of a stale snapshot’s day', () => {
+      // Yesterday ended at 9,000 of a 9,000 goal; the same snapshot must not judge it by a later goal.
+      const s = snap({ dateKey: '2026-11-30', stepsToday: 9000, goal: 9000, history: { '2026-11-29': 9500 } });
+      const [today] = planReminders(s, ONLY('walk'), NOW);
       expect(today.title).toBe('Keep your 2-day streak going');
     });
   });
@@ -254,7 +270,7 @@ describe('daylight saving', () => {
 
 describe('store side', () => {
   it('marks a stretch as notified whatever the balance grew to', () => {
-    const base = { dateKey: '2026-12-01', stepsToday: 0, history: {}, goal: 8000, balance: 420 };
+    const base = { dateKey: '2026-12-01', stepsToday: 0, history: {}, historyGoals: {}, goal: 8000, balance: 420 };
     expect(reminderSnapshot({ ...base, packReadyNotified: false }).packReadyNotifiedFor).toBeNull();
     const marked = reminderSnapshot({ ...base, packReadyNotified: true });
     expect(marked.packReadyNotifiedFor).toBe(420);

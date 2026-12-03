@@ -32,6 +32,12 @@ export interface GameData {
   stepsToday: number;
   /** Finished days only; today lives in `stepsToday`. */
   history: Record<string, number>;
+  /**
+   * The step goal each finished day is judged against: the goal in effect when
+   * that day ended (the server's `daily_steps.goal`). Days missing here fall
+   * back to the current `goal` (see `goalOn`).
+   */
+  historyGoals: Record<string, number>;
   lifetimeSteps: number;
   /**
    * Spendable Wood. Only the server changes it: each synced step has a chance
@@ -97,6 +103,7 @@ export function initialData(today: string = dayKey()): GameData {
     dateKey: today,
     stepsToday: 0,
     history: {},
+    historyGoals: {},
     lifetimeSteps: 0,
     balance: STARTING_WOOD,
     goal: DEFAULT_GOAL,
@@ -123,12 +130,19 @@ export function hasGuestProgress(
   );
 }
 
-/** Moves yesterday's counter into history when the calendar day has changed. */
+/**
+ * Moves yesterday's counter into history when the calendar day has changed, and
+ * freezes the goal it ended with (the server does the same once the next day syncs).
+ */
 export function rollDay<T extends GameData>(s: T, today: string): T {
   if (s.dateKey === today) return s;
   const history = { ...s.history };
-  if (s.stepsToday > 0) history[s.dateKey] = s.stepsToday;
-  return { ...s, history, dateKey: today, stepsToday: 0 };
+  const historyGoals = { ...s.historyGoals };
+  if (s.stepsToday > 0) {
+    history[s.dateKey] = s.stepsToday;
+    historyGoals[s.dateKey] = s.goal;
+  }
+  return { ...s, history, historyGoals, dateKey: today, stepsToday: 0 };
 }
 
 export function addSteps<T extends GameData>(s: T, steps: number, today: string): T {
@@ -449,16 +463,33 @@ export function applyCityOps<T extends GameData>(s: T, ops: readonly CityOp[]): 
   return out;
 }
 
-/** The fields the daily step history is derived from. */
-export type DayData = Pick<GameData, 'dateKey' | 'stepsToday' | 'history'>;
+/** The fields the daily step history (and each day's goal) is derived from. */
+export type DayData = Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'goal'>;
+
+/**
+ * The goal `key` is judged against: today follows the current goal (a change
+ * applies at once, even offline); a finished day keeps the goal it ended with,
+ * or the current one when none was stored (caches and servers from before #24).
+ */
+export function goalOn(s: DayData, key: string): number {
+  const goal = key === s.dateKey ? s.goal : (s.historyGoals[key] ?? s.goal);
+  return Math.max(1, goal);
+}
+
+/** One calendar day: its steps and the goal it's judged against. */
+export interface DayStat {
+  key: string;
+  steps: number;
+  goal: number;
+}
 
 /** The last `days` calendar days ending today, oldest first. */
-export function recentDays(s: DayData, today: Date, days = 7): { key: string; steps: number }[] {
-  const out: { key: string; steps: number }[] = [];
+export function recentDays(s: DayData, today: Date, days = 7): DayStat[] {
+  const out: DayStat[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     const key = dayKey(d);
-    out.push({ key, steps: key === s.dateKey ? s.stepsToday : (s.history[key] ?? 0) });
+    out.push({ key, steps: key === s.dateKey ? s.stepsToday : (s.history[key] ?? 0), goal: goalOn(s, key) });
   }
   return out;
 }
@@ -467,17 +498,17 @@ export interface WeekSummary {
   total: number;
   /** Rounded mean over every day passed in, including days with no steps. */
   average: number;
-  /** Days with at least `goal` steps. */
+  /** Days that reached their own goal. */
   goalsHit: number;
   best: number;
 }
 
-export function weekSummary(week: { steps: number }[], goal: number): WeekSummary {
+export function weekSummary(week: Pick<DayStat, 'steps' | 'goal'>[]): WeekSummary {
   const total = week.reduce((a, d) => a + d.steps, 0);
   return {
     total,
     average: week.length ? Math.round(total / week.length) : 0,
-    goalsHit: week.filter((d) => d.steps >= goal).length,
+    goalsHit: week.filter((d) => d.steps >= d.goal).length,
     best: week.reduce((a, d) => Math.max(a, d.steps), 0),
   };
 }
@@ -485,17 +516,16 @@ export function weekSummary(week: { steps: number }[], goal: number): WeekSummar
 /**
  * Consecutive days, ending today or yesterday, that reached the daily goal. Today
  * counts once it's reached; until then it doesn't break yesterday's run.
- * Past days are measured against the *current* goal: the history keeps only each
- * day's steps, not the goal that applied then.
+ * Each day is judged against its own goal (`goalOn`), so changing the goal never
+ * ends or creates a streak after the fact.
  */
-export function streak(s: DayData & Pick<GameData, 'goal'>, today: Date): number {
-  const goal = Math.max(1, s.goal);
+export function streak(s: DayData, today: Date): number {
   let n = 0;
   for (let i = 0; i < 366; i++) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     const key = dayKey(d);
     const steps = key === s.dateKey ? s.stepsToday : (s.history[key] ?? 0);
-    if (steps >= goal) n++;
+    if (steps >= goalOn(s, key)) n++;
     else if (i > 0) break;
   }
   return n;

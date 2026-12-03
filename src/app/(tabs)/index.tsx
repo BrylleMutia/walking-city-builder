@@ -46,6 +46,7 @@ export default function HomeScreen() {
       dateKey: st.dateKey,
       stepsToday: st.stepsToday,
       history: st.history,
+      historyGoals: st.historyGoals,
       goal: st.goal,
       balance: st.balance,
       displayName: st.displayName,
@@ -187,7 +188,7 @@ export default function HomeScreen() {
       <View className="mt-7">
         <SectionHeader title="This week" right={days > 0 ? <StreakChip days={days} /> : undefined} />
       </View>
-      <WeekRings week={week} goal={s.goal} testID="home-week" />
+      <WeekRings week={week} testID="home-week" />
     </Screen>
   );
 }

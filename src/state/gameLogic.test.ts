@@ -40,6 +40,7 @@ import {
   uniqueOwned,
   walkGraph,
   goalCelebrationDue,
+  goalOn,
   raisePastDays,
   notInTown,
   packNews,
@@ -124,17 +125,69 @@ describe('steps', () => {
     expect(streak(rollDay(s, '2026-11-18'), new Date(2026, 10, 18))).toBe(0);
   });
 
-  it('summarises a week against the goal', () => {
-    const days = (...steps: number[]) => steps.map((n) => ({ steps: n }));
-    expect(weekSummary(days(0, 0, 0, 0, 0, 0, 0), 10000)).toEqual({ total: 0, average: 0, goalsHit: 0, best: 0 });
+  it('summarises a week against each day\'s goal', () => {
+    const days = (...steps: number[]) => steps.map((n) => ({ steps: n, goal: 10000 }));
+    expect(weekSummary(days(0, 0, 0, 0, 0, 0, 0))).toEqual({ total: 0, average: 0, goalsHit: 0, best: 0 });
     // Exactly the goal counts as hit; the average includes the empty days.
-    expect(weekSummary(days(0, 10000, 2500, 0, 12000, 500, 3000), 10000)).toEqual({
+    expect(weekSummary(days(0, 10000, 2500, 0, 12000, 500, 3000))).toEqual({
       total: 28000,
       average: 4000,
       goalsHit: 2,
       best: 12000,
     });
-    expect(weekSummary([], 10000)).toEqual({ total: 0, average: 0, goalsHit: 0, best: 0 });
+    expect(weekSummary([])).toEqual({ total: 0, average: 0, goalsHit: 0, best: 0 });
+    // A day under today’s goal but over its own still counts.
+    expect(weekSummary([{ steps: 6500, goal: 6000 }, { steps: 6500, goal: 10000 }]).goalsHit).toBe(1);
+  });
+});
+
+describe('per-day goals', () => {
+  // Goal 6,000 on Nov 14 and 15, raised to 10,000 today (Nov 16).
+  const s = {
+    ...initialData('2026-11-16'),
+    goal: 10000,
+    stepsToday: 2000,
+    history: { '2026-11-14': 6500, '2026-11-15': 7000 },
+    historyGoals: { '2026-11-14': 6000, '2026-11-15': 6000 },
+  };
+  const today = new Date(2026, 10, 16);
+
+  it('judges today by the current goal and past days by their own', () => {
+    expect(goalOn(s, '2026-11-16')).toBe(10000);
+    expect(goalOn(s, '2026-11-15')).toBe(6000);
+    expect(recentDays(s, today).slice(-3).map((d) => d.goal)).toEqual([6000, 6000, 10000]);
+  });
+
+  it('raising the goal today does not end yesterday\'s streak', () => {
+    expect(streak(s, today)).toBe(2);
+    // …and today joins once it reaches the new goal.
+    expect(streak({ ...s, stepsToday: 10000 }, today)).toBe(3);
+  });
+
+  it('lowering the goal today does not create a streak after the fact', () => {
+    const low = { ...s, goal: 3000, historyGoals: { '2026-11-14': 8000, '2026-11-15': 8000 } };
+    expect(streak(low, today)).toBe(0);
+  });
+
+  it('a day under its own goal still breaks the streak', () => {
+    const broken = { ...s, historyGoals: { '2026-11-14': 6000, '2026-11-15': 7500 } };
+    expect(streak(broken, today)).toBe(0);
+  });
+
+  it('a day without a stored goal falls back to the current goal', () => {
+    const old = { ...s, historyGoals: { '2026-11-14': 6000 } };
+    expect(goalOn(old, '2026-11-15')).toBe(10000);
+    expect(streak(old, today)).toBe(0);
+    expect(streak({ ...old, goal: 7000 }, today)).toBe(2);
+  });
+
+  it('freezes the goal a day ended with when the day rolls over', () => {
+    const rolled = rollDay(addSteps({ ...initialData('2026-11-16'), goal: 5000 }, 5200, '2026-11-16'), '2026-11-17');
+    expect(rolled.historyGoals).toEqual({ '2026-11-16': 5000 });
+    // A later goal change leaves it alone.
+    expect(streak({ ...rolled, goal: 9000 }, new Date(2026, 10, 17))).toBe(1);
+    // An empty day stores nothing.
+    expect(rollDay(initialData('2026-11-16'), '2026-11-17').historyGoals).toEqual({});
   });
 });
 

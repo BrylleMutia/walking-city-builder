@@ -349,6 +349,17 @@ describe('migrateCache', () => {
     expect(sanitizeCache({ pushNews: 'no', pushSent: { token: 42 } }, TODAY)).toMatchObject({ pushNews: true, pushSent: null });
   });
 
+  it('adds v12 per-day goals, empty until the next sync', () => {
+    expect(migrateCache({ ...initialData(TODAY) }, 11, TODAY).historyGoals).toEqual({});
+    const historyGoals = { '2026-11-15': 6000 };
+    expect(migrateCache({ ...initialData(TODAY), historyGoals }, CACHE_VERSION, TODAY).historyGoals).toEqual(historyGoals);
+    // Bad days and goals outside the server's bounds are dropped (they fall back to the current goal).
+    expect(
+      sanitizeCache({ historyGoals: { '2026-11-15': 500, '2026-11-14': 31000, nope: 6000, '2026-11-13': '8000', '2026-11-12': 8000 } }, TODAY)
+        .historyGoals,
+    ).toEqual({ '2026-11-12': 8000 });
+  });
+
   it('repairs broken reminder settings', () => {
     const notify = (v: unknown) => sanitizeCache({ notify: v }, TODAY).notify;
     // A broken time takes the default time and preset together, so they still agree.
