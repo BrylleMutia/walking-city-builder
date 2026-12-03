@@ -1,15 +1,25 @@
 import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
-import { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, useSharedValue, withDelay, withTiming, type EasingFunction } from 'react-native-reanimated';
 
 import { colors } from '../../theme/tokens';
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const EASE_OUT = Easing.out(Easing.cubic);
 
 interface Props {
   size: number;
   stroke?: number;
   /** 0..1; values above 1 are shown as a full ring. */
   progress: number;
+  /** Where the ring stands on mount (default 0, so it fills from empty). */
+  from?: number;
+  /** Wait before easing to `progress`, on mount and on every change (default 0). */
+  delay?: number;
+  /** How long the ring takes to ease to `progress` (default 900 ms). */
+  duration?: number;
+  easing?: EasingFunction;
   color?: string;
   track?: string;
   children?: React.ReactNode;
@@ -20,6 +30,10 @@ export function ProgressRing({
   size,
   stroke = 10,
   progress,
+  from = 0,
+  delay = 0,
+  duration = 900,
+  easing = EASE_OUT,
   color = colors.primary.DEFAULT,
   track = colors.line,
   children,
@@ -32,13 +46,11 @@ export function ProgressRing({
     return p.build();
   }, [size, stroke]);
 
-  const end = useSharedValue(0);
+  const end = useSharedValue(clamp01(from));
   useEffect(() => {
-    end.value = withTiming(Math.min(1, Math.max(0, progress)), {
-      duration: 900,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [progress, end]);
+    const ease = withTiming(clamp01(progress), { duration, easing });
+    end.set(delay > 0 ? withDelay(delay, ease) : ease);
+  }, [progress, end, delay, duration, easing]);
 
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center">
