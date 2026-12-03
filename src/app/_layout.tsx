@@ -78,6 +78,8 @@ export default function RootLayout() {
           <Stack.Screen name="edit-name" options={{ contentStyle: { backgroundColor: colors.card } }} />
           {/* The bell on Home. */}
           <Stack.Screen name="notifications" />
+          {/* Profile → "Your stats". */}
+          <Stack.Screen name="stats" />
           {/* City switcher, from the town name on the City tab. */}
           <Stack.Screen
             name="cities"
