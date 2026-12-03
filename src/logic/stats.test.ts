@@ -1,9 +1,13 @@
 import { PLAYABLE_SETS } from '../data/sets';
 import { cozyDowntown } from '../data/sets/cozyDowntown';
-import { initialData, type DayData } from '../state/gameLogic';
+import { initialData, recentDays, type DayData } from '../state/gameLogic';
 import {
   LEVEL_STEPS,
+  chartBars,
+  chartMax,
+  chartSummary,
   collectionStats,
+  dayAtX,
   dateOfKey,
   levelOf,
   levelProgress,
@@ -146,5 +150,70 @@ describe('collectionStats', () => {
     ];
     s.activeCityId = 'a';
     expect(collectionStats(s, PLAYABLE_SETS)).toMatchObject({ cities: 2, lots: 14 });
+  });
+});
+
+describe('steps chart', () => {
+  const today = new Date(2026, 10, 20, 15, 0); // 2026-11-20
+
+  it('scales to the larger of the best day and the highest goal', () => {
+    expect(chartMax([{ steps: 3_000, goal: 5_000 }, { steps: 9_000, goal: 6_000 }])).toBe(9_000);
+    // A short week still keeps every goal tick on the chart.
+    expect(chartMax([{ steps: 1_000, goal: 5_000 }, { steps: 0, goal: 8_000 }])).toBe(8_000);
+    expect(chartMax([])).toBe(1);
+  });
+
+  it('gives each day its height, its own goal line, met and today', () => {
+    const s = days(
+      '2026-11-20',
+      { '2026-11-18': 10_000, '2026-11-19': 4_000 },
+      { stepsToday: 2_500, historyGoals: { '2026-11-18': 8_000, '2026-11-19': 4_000 }, goal: 5_000 },
+    );
+    const bars = chartBars(recentDays(s, today, 3));
+    expect(bars.map((b) => b.key)).toEqual(['2026-11-18', '2026-11-19', '2026-11-20']);
+    expect(bars.map((b) => b.height)).toEqual([1, 0.4, 0.25]);
+    expect(bars.map((b) => b.goalAt)).toEqual([0.8, 0.4, 0.5]);
+    // Judged against each day's own goal: 4,000 met yesterday's 4,000 goal.
+    expect(bars.map((b) => b.met)).toEqual([true, true, false]);
+    expect(bars.map((b) => b.today)).toEqual([false, false, true]);
+  });
+
+  it('shows days with no data as zero, oldest first', () => {
+    const bars = chartBars(recentDays(days('2026-11-20', {}), today, 7));
+    expect(bars).toHaveLength(7);
+    expect(bars[0].key).toBe('2026-11-14');
+    expect(bars.every((b) => b.height === 0 && !b.met)).toBe(true);
+    expect(bars.every((b) => b.goalAt === 1)).toBe(true);
+  });
+
+  it('covers 30 days across the DST change', () => {
+    const bars = chartBars(recentDays(days('2026-11-20', {}), today, 30));
+    expect(bars).toHaveLength(30);
+    expect(bars[0].key).toBe('2026-10-22');
+    expect(new Set(bars.map((b) => b.key)).size).toBe(30);
+  });
+
+  it('picks the day under the finger, clamped to the ends', () => {
+    expect(dayAtX(0, 280, 7)).toBe(0);
+    expect(dayAtX(39, 280, 7)).toBe(0);
+    expect(dayAtX(40, 280, 7)).toBe(1);
+    expect(dayAtX(279, 280, 7)).toBe(6);
+    expect(dayAtX(-30, 280, 7)).toBe(0);
+    expect(dayAtX(500, 280, 7)).toBe(6);
+    expect(dayAtX(150, 300, 30)).toBe(15);
+    expect(dayAtX(10, 0, 7)).toBe(-1);
+    expect(dayAtX(10, 280, 0)).toBe(-1);
+  });
+
+  it('summarises the range for screen readers', () => {
+    expect(
+      chartSummary([
+        { steps: 30_000, goal: 5_000 },
+        { steps: 22_300, goal: 5_000 },
+        { steps: 0, goal: 5_000 },
+      ]),
+    ).toBe('Last 3 days: 52,300 steps, goal met on 2 days');
+    const week = Array.from({ length: 7 }, (_, i) => ({ steps: i === 0 ? 6_000 : 0, goal: 5_000 }));
+    expect(chartSummary(week)).toBe('Last 7 days: 6,000 steps, goal met on 1 day');
   });
 });
