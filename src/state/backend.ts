@@ -1,5 +1,6 @@
 import { backendConfigured, supabase } from '../lib/supabase';
 import type { ServerCard, ServerState } from './serverState';
+import { toPlayerStats, type PlayerStats } from './statsState';
 
 /**
  * Thin wrapper over the Supabase game functions. Every call either resolves or
@@ -193,6 +194,11 @@ async function rpc<T>(call: PromiseLike<{ data: unknown; error: unknown }>): Pro
 /** Everything about the player, with the tiles of `cityId` only (the first city when null). */
 export function fetchState(cityId: string | null = null): Promise<ServerState> {
   return rpc<ServerState>(supabase.rpc('get_my_state', cityId ? { p_city_id: cityId } : {}));
+}
+
+/** All-time stats (every day and pack, not just the cached 30 days). Read-only. */
+export async function getMyStats(): Promise<PlayerStats> {
+  return toPlayerStats(await rpc<unknown>(supabase.rpc('get_my_stats')));
 }
 
 export function syncSteps(day: string, steps: number) {
