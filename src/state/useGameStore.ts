@@ -360,7 +360,8 @@ export const useGameStore = create<GameStore>()(
       const pushProfile = async () => {
         const { goal, displayName, avatarId } = get();
         try {
-          await api.updateProfile({ displayName, goal, avatarId });
+          // Today's local day, taken when it goes out: a goal changed offline yesterday applies from today.
+          await api.updateProfile({ displayName, goal, avatarId, day: G.dayKey() });
           // Changed again while this was out: the newer values are still pending.
           const now = get();
           if (now.goal === goal && now.displayName === displayName && now.avatarId === avatarId) {

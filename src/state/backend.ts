@@ -263,13 +263,18 @@ export function fetchCity(cityId: string) {
   return rpc<ServerState['city']>(supabase.rpc('get_city', { p_city_id: cityId }));
 }
 
-/** Saves the player's name, step goal and portrait (the server trims the name and keeps its own if empty). */
-export function updateProfile(profile: { displayName: string; goal: number; avatarId: string }) {
+/**
+ * Saves the player's name, step goal and portrait (the server trims the name and
+ * keeps its own if empty). `day` is the phone's local day: the server moves that
+ * day's step row to the new goal too, if it's the player's newest (`daily_step_goal`).
+ */
+export function updateProfile(profile: { displayName: string; goal: number; avatarId: string; day: string }) {
   return rpc<{ display_name: string; step_goal: number; avatar_id: string }>(
     supabase.rpc('update_profile', {
       p_display_name: profile.displayName,
       p_step_goal: profile.goal,
       p_avatar_id: profile.avatarId,
+      p_day: profile.day,
     }),
   );
 }

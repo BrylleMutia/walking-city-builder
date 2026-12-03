@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
-import { weekSummary } from '../../state/gameLogic';
+import { weekSummary, type DayStat } from '../../state/gameLogic';
 import { cardShadow, colors } from '../../theme/tokens';
 import { AnimatedCounter } from '../ui/AnimatedCounter';
 import { AppText } from '../ui/AppText';
@@ -10,20 +10,17 @@ import { formatNumber } from '../ui/kit';
 import { ProgressRing } from '../ui/ProgressRing';
 import { dayLetter } from './weekChart';
 
-type Day = { key: string; steps: number };
-
 interface Props {
-  /** Oldest first, today last (`recentDays`). */
-  week: Day[];
-  goal: number;
+  /** Oldest first, today last (`recentDays`); each day carries the goal it's judged against. */
+  week: DayStat[];
   testID?: string;
 }
 
 const RING_GAP = 6;
 
-/** The week at a glance: total, goals reached, and one ring per day filling toward the daily goal. */
-export function WeekRings({ week, goal, testID }: Props) {
-  const sum = weekSummary(week, goal);
+/** The week at a glance: total, goals reached, and one ring per day filling toward that day's goal. */
+export function WeekRings({ week, testID }: Props) {
+  const sum = weekSummary(week);
   // Rings share the card's full width, so their size comes from the measured row.
   const [w, setW] = useState(0);
   const size = w ? Math.floor((w - RING_GAP * (week.length - 1)) / week.length) : 0;
@@ -55,13 +52,13 @@ export function WeekRings({ week, goal, testID }: Props) {
         {size > 0 &&
           week.map((d, i) => {
             const today = i === week.length - 1;
-            const met = d.steps >= goal;
+            const met = d.steps >= d.goal;
             return (
               <View key={d.key} className="items-center" style={{ width: size }}>
                 <ProgressRing
                   size={size}
                   stroke={Math.max(3, Math.round(size * 0.09))}
-                  progress={d.steps / goal}
+                  progress={d.steps / d.goal}
                   color={met ? colors.primary.dark : colors.primary.DEFAULT}
                   track={colors.primary.soft}
                 >
@@ -69,7 +66,7 @@ export function WeekRings({ week, goal, testID }: Props) {
                     <Feather name="check" size={Math.round(size * 0.38)} color={colors.primary.dark} />
                   ) : today ? (
                     <AppText weight="heavy" className="text-[10px]">
-                      {Math.round((d.steps / goal) * 100)}%
+                      {Math.round((d.steps / d.goal) * 100)}%
                     </AppText>
                   ) : null}
                 </ProgressRing>

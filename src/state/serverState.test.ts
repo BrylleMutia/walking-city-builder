@@ -63,6 +63,20 @@ describe('applyServerState', () => {
     expect(s.city).toEqual([{ itemId: 'cobblestone-street', x: 1, y: 2 }]);
   });
 
+  it('takes each past day\'s goal; today follows the profile goal', () => {
+    const local = { ...initialData('2026-11-17'), historyGoals: { '2026-11-01': 5000 } };
+    const withGoals = { ...server, step_goals: { '2026-11-17': 9000, '2026-11-16': 6000, '2026-11-10': 7000 } };
+    const s = applyServerState(local, withGoals, '2026-11-17');
+    // Only days in the history: not today, not a day without steps; cached ones are replaced.
+    expect(s.historyGoals).toEqual({ '2026-11-16': 6000 });
+    expect(s.goal).toBe(9000);
+  });
+
+  it('keeps the cached day goals when an older server sends none', () => {
+    const local = { ...initialData('2026-11-17'), historyGoals: { '2026-11-16': 5000 } };
+    expect(applyServerState(local, server, '2026-11-17').historyGoals).toEqual({ '2026-11-16': 5000 });
+  });
+
   it('skips items this app version does not know', () => {
     const s = applyServerState(initialData('2026-11-17'), server, '2026-11-17');
     expect(Object.keys(s.collection)).not.toContain('not-in-this-app-version');

@@ -20,6 +20,8 @@ export interface ServerState {
   } | null;
   /** day (YYYY-MM-DD) → steps */
   steps: Record<string, number>;
+  /** day → the goal that day is judged against (same days as `steps`). Servers from before `daily_step_goal` don't send it. */
+  step_goals?: Record<string, number>;
   inventory: Record<string, { count: number; foil: number }>;
   /** The tiles of one city: `city_id` (the requested one, or the first city). */
   city: { x: number; y: number; item_id: string }[];
@@ -61,6 +63,15 @@ export function applyServerState<T extends GameData>(
   for (const [day, steps] of Object.entries(server.steps)) {
     if (day !== today && steps > 0) history[day] = steps;
   }
+  // Today follows the profile goal (a pending local change wins, see keepLocalProfile);
+  // the server's row for today catches up through update_profile's p_day.
+  let historyGoals = s.historyGoals;
+  if (server.step_goals) {
+    historyGoals = {};
+    for (const [day, goal] of Object.entries(server.step_goals)) {
+      if (day in history && Number.isFinite(goal) && goal > 0) historyGoals[day] = goal;
+    }
+  }
 
   const collection: Partial<Record<ItemId, Owned>> = {};
   for (const [id, owned] of Object.entries(server.inventory)) {
@@ -93,6 +104,7 @@ export function applyServerState<T extends GameData>(
     dateKey: today,
     stepsToday: serverToday + unsynced,
     history,
+    historyGoals,
     collection,
     city,
     // An older server knows one city only: keep what we have (nothing).

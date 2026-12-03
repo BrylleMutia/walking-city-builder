@@ -27,7 +27,7 @@ import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 11;
+export const CACHE_VERSION = 12;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -118,6 +118,14 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
   if (isObj(r.history)) {
     for (const [k, v] of Object.entries(r.history)) if (isDay(k) && count(v, -1) >= 0) history[k] = count(v, 0);
   }
+  // Same bounds as the server's goals; anything else falls back to the current goal (`goalOn`).
+  const historyGoals: Record<string, number> = {};
+  if (isObj(r.historyGoals)) {
+    for (const [k, v] of Object.entries(r.historyGoals)) {
+      const g = count(v, 0);
+      if (isDay(k) && g >= 1000 && g <= 30000) historyGoals[k] = g;
+    }
+  }
 
   const collection: Partial<Record<ItemId, Owned>> = {};
   if (isObj(r.collection)) {
@@ -175,6 +183,7 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     dateKey: isDay(r.dateKey) ? r.dateKey : d.dateKey,
     stepsToday: count(r.stepsToday, d.stepsToday),
     history,
+    historyGoals,
     lifetimeSteps: count(r.lifetimeSteps, d.lifetimeSteps),
     balance: count(r.balance, d.balance),
     goal: count(r.goal, d.goal),
@@ -217,6 +226,7 @@ export function toCache(s: CachedData): CachedData {
     dateKey: s.dateKey,
     stepsToday: s.stepsToday,
     history: s.history,
+    historyGoals: s.historyGoals,
     lifetimeSteps: s.lifetimeSteps,
     balance: s.balance,
     goal: s.goal,
@@ -279,6 +289,9 @@ export function toCache(s: CachedData): CachedData {
  *   notice gets a `link`, null until the next sync brings the server's.
  * - 11: push tokens (server migration `push_tokens`): adds `pushNews` (on) and
  *   `pushSent` (null, so the next connect registers). Sanitize fills them in.
+ * - 12: per-day goals (server migration `daily_step_goal`): adds `historyGoals`,
+ *   empty until the next sync, so every past day is judged against the current
+ *   goal until then, as before. Sanitize fills it in.
  *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {
