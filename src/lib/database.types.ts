@@ -40,9 +40,9 @@ export type Database = {
         ]
       }
       daily_steps: {
-        Row: { day: string; steps: number; updated_at: string; user_id: string }
-        Insert: { day: string; steps?: number; updated_at?: string; user_id: string }
-        Update: { day?: string; steps?: number; updated_at?: string; user_id?: string }
+        Row: { day: string; goal: number; steps: number; updated_at: string; user_id: string }
+        Insert: { day: string; goal: number; steps?: number; updated_at?: string; user_id: string }
+        Update: { day?: string; goal?: number; steps?: number; updated_at?: string; user_id?: string }
         Relationships: [
           { foreignKeyName: "daily_steps_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ]
@@ -154,7 +154,7 @@ export type Database = {
       settle_push_tickets: { Args: { p_checked: string[]; p_dead: string[]; p_secret: string }; Returns: number }
       sync_steps: { Args: { p_day: string; p_steps: number }; Returns: Json }
       unregister_push_token: { Args: { p_token: string }; Returns: boolean }
-      update_profile: { Args: { p_avatar_id?: string; p_display_name?: string; p_step_goal?: number }; Returns: Json }
+      update_profile: { Args: { p_avatar_id?: string; p_day?: string; p_display_name?: string; p_step_goal?: number }; Returns: Json }
     }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }
