@@ -2,7 +2,7 @@
 // (jest.mock calls are hoisted above these imports.)
 
 import * as api from './backend';
-import { initialData } from './gameLogic';
+import { dayKey, initialData } from './gameLogic';
 import type { ServerState } from './serverState';
 import { askPermission, permissionStatus, pushSupported, pushToken } from '../lib/notify';
 import { DEFAULT_NOTIFY } from '../logic/reminders';
@@ -343,7 +343,8 @@ describe('step goal', () => {
     await flush();
 
     expect(useGameStore.getState().goal).toBe(10000);
-    expect(mocked.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ goal: 10000 }));
+    // With today's local day, so the server's row for today follows the new goal (daily_step_goal).
+    expect(mocked.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ goal: 10000, day: dayKey() }));
     expect(useGameStore.getState().profilePending).toBe(false);
   });
 
