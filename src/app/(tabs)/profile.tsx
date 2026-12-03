@@ -18,9 +18,10 @@ import { LINKS } from '../../data/links';
 import { RARITY_COLOR } from '../../data/rarity';
 import { PLAYABLE_SETS } from '../../data/sets';
 import { formatReminderTime } from '../../logic/reminders';
+import { levelProgress } from '../../logic/stats';
 import { foilsOwned, streak, uniqueOwned } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
-import { colors } from '../../theme/tokens';
+import { cardShadow, colors } from '../../theme/tokens';
 
 const CLOUD_LABEL = {
   connecting: 'Connecting…',
@@ -33,9 +34,6 @@ const GRID_GAP = 8;
 
 /** Same increment as the onboarding goal screen, so the goal moves the same way in both places. */
 const GOAL_STEP = 500;
-
-/** 1 level per 10,000 lifetime steps. */
-const levelOf = (steps: number) => Math.floor(steps / 10000) + 1;
 
 export default function ProfileScreen() {
   // A shallow-compared slice of what Profile shows (pendingCity as a count,
@@ -72,8 +70,7 @@ export default function ProfileScreen() {
   // Screen padding 24×2, card padding 12×2, 4 gaps of 8 between 5 columns.
   const tile = Math.floor((width - 48 - 24 - 4 * GRID_GAP) / GRID_COLUMNS);
   const today = useMemo(() => new Date(), []);
-  const level = levelOf(s.lifetimeSteps);
-  const levelPct = (s.lifetimeSteps % 10000) / 10000;
+  const level = levelProgress(s.lifetimeSteps);
   const owned = uniqueOwned(s);
   const total = PLAYABLE_SETS.reduce((n, set) => n + set.items.length, 0);
 
@@ -122,20 +119,36 @@ export default function ProfileScreen() {
             <Feather name="edit-2" size={13} color={colors.muted} style={{ marginLeft: 6 }} />
           </Tap>
           <AppText tone="soft" className="text-xs">
-            Level {level} · {formatNumber(10000 - (s.lifetimeSteps % 10000))} steps to next
+            Level {level.level} · {formatNumber(level.toNext)} steps to next
           </AppText>
           <View className="h-2 rounded-full bg-line mt-2 overflow-hidden">
-            <View className="h-2 rounded-full bg-primary" style={{ width: `${Math.max(3, levelPct * 100)}%` }} />
+            <View className="h-2 rounded-full bg-primary" style={{ width: `${Math.max(3, level.pct * 100)}%` }} />
           </View>
         </View>
       </Card>
 
-      {/* lifetime stats */}
-      <View className="flex-row mt-4" style={{ gap: 12 }}>
-        <MiniStat value={formatNumber(s.lifetimeSteps)} label="Lifetime steps" />
-        <MiniStat value={`${streak(s, today)}`} label="Day streak" />
-        <MiniStat value={`${s.packsOpened}`} label="Packs opened" />
-      </View>
+      {/* lifetime stats: the headline numbers, and the way into the stats page */}
+      <Tap
+        onPress={() => router.push('/stats')}
+        haptics="tick"
+        testID="open-stats"
+        accessibilityLabel={`Your stats: ${formatNumber(s.lifetimeSteps)} lifetime steps, ${streak(s, today)}-day streak, ${s.packsOpened} packs opened`}
+        style={{ marginTop: 16 }}
+        className="bg-card rounded-card px-4 pt-3.5 pb-4"
+        surfaceStyle={cardShadow}
+      >
+        <View className="flex-row items-center justify-between">
+          <AppText weight="strong" className="text-base">
+            Your stats
+          </AppText>
+          <Feather name="chevron-right" size={18} color={colors.muted} />
+        </View>
+        <View className="flex-row mt-3" style={{ gap: 8 }}>
+          <MiniStat value={formatNumber(s.lifetimeSteps)} label="Lifetime steps" />
+          <MiniStat value={`${streak(s, today)}`} label="Day streak" />
+          <MiniStat value={`${s.packsOpened}`} label="Packs opened" />
+        </View>
+      </Tap>
 
       {/* collection */}
       <View className="mt-7">
@@ -412,16 +425,17 @@ function LinkChip({ url, label, testID }: { url: string; label: string; testID: 
   );
 }
 
+/** One number inside the "Your stats" card: a tint, not a second card (no stacked shadows). */
 function MiniStat({ value, label }: { value: string; label: string }) {
   return (
-    <Card className="flex-1 p-3.5 rounded-tile">
+    <View className="flex-1 bg-mint-soft rounded-tile px-3 py-2.5">
       <AppText weight="heavy" className="text-lg" numberOfLines={1}>
         {value}
       </AppText>
-      <AppText tone="soft" className="text-xs">
+      <AppText tone="soft" className="text-xs" numberOfLines={1}>
         {label}
       </AppText>
-    </Card>
+    </View>
   );
 }
 
