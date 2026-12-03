@@ -8,6 +8,7 @@ import {
   recentDays,
   weekSummary,
   type DayData,
+  type DayStat,
   type GameData,
 } from '../state/gameLogic';
 
@@ -74,6 +75,63 @@ export function walkingStats(s: DayData, today: Date, days = STATS_DAYS): Walkin
     bestDay,
     goalDays: goalsHit,
   };
+}
+
+// ── Daily steps chart (stats page, #63) ─────────────────────────────────────
+
+/** The chart's ranges: a week, or every day the phone caches. */
+export const CHART_RANGES = [7, STATS_DAYS] as const;
+export type ChartRange = (typeof CHART_RANGES)[number];
+
+/**
+ * The top of the chart's y scale: the larger of the best day and the highest
+ * goal, so every goal tick stays on the chart even in a week of short walks.
+ * Goals are at least 1 (`goalOn`), so this is never 0.
+ */
+export function chartMax(days: Pick<DayStat, 'steps' | 'goal'>[]): number {
+  return days.reduce((m, d) => Math.max(m, d.steps, d.goal), 1);
+}
+
+export interface ChartBar extends DayStat {
+  /** Bar height as a share of the chart's height, 0–1. */
+  height: number;
+  /** Where this day's own goal sits, 0–1 (goals can differ day to day, #24). */
+  goalAt: number;
+  /** Reached its own goal. */
+  met: boolean;
+  /** The last day: `recentDays` always ends today. */
+  today: boolean;
+}
+
+export function chartBars(days: DayStat[], max = chartMax(days)): ChartBar[] {
+  return days.map((d, i) => ({
+    ...d,
+    height: Math.min(1, d.steps / max),
+    goalAt: Math.min(1, d.goal / max),
+    met: d.steps >= d.goal,
+    today: i === days.length - 1,
+  }));
+}
+
+/**
+ * The day under a finger at `x` across a chart `width` wide with `count` equal
+ * slots: bars are centred in their slots, so the slot is the nearest bar.
+ * Clamped to the ends, so a drag past the edge keeps the first/last day.
+ * -1 when there's nothing to pick. A worklet: the chart's gestures call it on
+ * the UI thread.
+ */
+export function dayAtX(x: number, width: number, count: number): number {
+  'worklet';
+  if (count <= 0 || width <= 0) return -1;
+  return Math.min(count - 1, Math.max(0, Math.floor((x / width) * count)));
+}
+
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+
+/** The chart's accessibility label: "Last 7 days: 52,300 steps, goal met on 5 days". */
+export function chartSummary(days: Pick<DayStat, 'steps' | 'goal'>[]): string {
+  const { total, goalsHit } = weekSummary(days);
+  return `Last ${days.length} days: ${fmt(total)} steps, goal met on ${goalsHit} ${goalsHit === 1 ? 'day' : 'days'}`;
 }
 
 /** The local calendar day a `dayKey` names, at midnight. Built from parts, never by parsing ISO (that's UTC). */

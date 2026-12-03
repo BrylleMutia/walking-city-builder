@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { AnimatedCounter } from '../components/ui/AnimatedCounter';
 import { AppText } from '../components/ui/AppText';
 import { GlowTag } from '../components/ui/GlowTag';
+import { StepsChart } from '../components/stats/StepsChart';
 import { Card, IconButton, SectionHeader, formatNumber, type FeatherName } from '../components/ui/kit';
 import { Screen } from '../components/ui/Screen';
 import { Tap } from '../components/ui/Tap';
@@ -62,8 +63,13 @@ export default function StatsScreen() {
         </AppText>
       </View>
 
+      {/* ── Daily steps chart (#63) ────────────────────────── */}
+      <Animated.View entering={riseIn()} className="mt-6">
+        <StepsChart steps={s} today={today} />
+      </Animated.View>
+
       {/* ── Walking ─────────────────────────────────────────── */}
-      <Animated.View entering={riseIn()} className="mt-6" testID="stats-walking">
+      <Animated.View entering={riseIn(60)} className="mt-8" testID="stats-walking">
         <SectionHeader title="Walking" />
         <Card className="p-5">
           <View className="flex-row items-start justify-between">
@@ -125,7 +131,7 @@ export default function StatsScreen() {
       </Animated.View>
 
       {/* ── Collection & town ──────────────────────────────── */}
-      <Animated.View entering={riseIn(80)} className="mt-8" testID="stats-collection">
+      <Animated.View entering={riseIn(120)} className="mt-8" testID="stats-collection">
         <SectionHeader title="Collection & town" action={`${coll.collected}/${coll.total}`} />
         <Card className="px-5 py-2">
           {coll.sets.map((set, i) => (

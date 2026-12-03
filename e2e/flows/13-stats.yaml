@@ -16,15 +16,43 @@ appId: host.exp.exponent
     id: open-stats
 
 - assertVisible: "Your stats"
+
+# Daily steps chart (#63): 7D first, then 30D and back. The bar maths are in
+# stats.test.ts; tap/drag selection is checked by hand (Maestro can't drive the pan).
+- assertVisible:
+    id: stats-chart
+- assertVisible:
+    id: stats-chart-label
+    text: "Last 7 days"
+- waitForAnimationToEnd
+- takeScreenshot: 13-stats-chart-7d
+- tapOn:
+    id: stats-range-30
+    retryTapIfNoChange: false
+- assertVisible:
+    id: stats-chart-label
+    text: "Last 30 days"
+- waitForAnimationToEnd
+- takeScreenshot: 13-stats-chart-30d
+- tapOn:
+    id: stats-range-7
+    retryTapIfNoChange: false
+- assertVisible:
+    id: stats-chart-label
+    text: "Last 7 days"
+
 - assertVisible:
     id: stats-walking
 - assertVisible:
     id: stats-lifetime
 - assertVisible:
     id: stats-streak
+# The chart sits above Walking now, so the last tiles may be below the fold.
+- scrollUntilVisible:
+    element:
+      id: stats-goal-days
+    direction: DOWN
 - assertVisible: "Last 30 days"
-- assertVisible:
-    id: stats-goal-days
 - waitForAnimationToEnd
 - takeScreenshot: 13-stats-walking
 
@@ -40,6 +68,13 @@ appId: host.exp.exponent
 - waitForAnimationToEnd
 - takeScreenshot: 13-stats-collection
 
+# The chart made the page taller: the header is off screen by now.
+- scrollUntilVisible:
+    element:
+      id: stats-back
+    direction: UP
+    # Not just peeking under the status bar, or the tap misses it.
+    visibilityPercentage: 100
 - tapOn:
     id: stats-back
 - assertVisible:
