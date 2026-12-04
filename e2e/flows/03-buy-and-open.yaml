@@ -55,10 +55,17 @@ appId: host.exp.exponent
     timeout: 5000
 - waitForAnimationToEnd
 - takeScreenshot: 03-card-1
+# Injected swipes reach the card's pan with velocity 0 on the emulator, so this
+# flick can't pass the fling rule (CardStack FLING_SPEED); it has to pass the
+# distance rule instead: travel > 55% of the card's width (165 dp on a 300 dp
+# card). The pan only sees part of the swipe before the release, and less on a
+# busy emulator, so the swipe is long, diagonal (the card spans ~15-85% across,
+# ~28-72% down) and not too fast: ~380 dp measured. The old 50% -> 95% swipe in
+# 150 ms reached 125-166 dp and passed or failed on timing (#81).
 - swipe:
-    start: 50%, 50%
-    end: 95%, 40%
-    duration: 150
+    start: 25%, 62%
+    end: 98%, 28%
+    duration: 300
 - assertVisible: "Card 2 of 5.*"
 - tapOn:
     point: 50%, 50%
