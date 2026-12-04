@@ -3,9 +3,14 @@
 # save-progress step (Apple/Google still coming soon).
 appId: host.exp.exponent
 ---
-- runFlow: shared/open-app.yaml
+- runFlow:
+    file: shared/open-app.yaml
+    env:
+      # A real restart, so the replay starts from a freshly loaded app.
+      COLD: "true"
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element:
       id: replay-onboarding
@@ -25,14 +30,16 @@ appId: host.exp.exponent
     end: 15%, 45%
     duration: 300
 - assertVisible: "Collect"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 07-slide-collect
 - swipe:
     start: 85%, 45%
     end: 15%, 45%
     duration: 300
 - assertVisible: "Build"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 07-slide-build
 - tapOn:
     id: onboarding-start
@@ -50,7 +57,8 @@ appId: host.exp.exponent
     text: "Bry"
 - tapOn:
     id: avatar-curly
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 07-name
 - tapOn:
     id: name-continue
@@ -69,7 +77,8 @@ appId: host.exp.exponent
 - tapOn:
     id: steps-test-walk
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 07-steps-today
 - tapOn:
     id: steps-continue
@@ -79,7 +88,8 @@ appId: host.exp.exponent
 - tapOn:
     id: goal-preset-10000
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 07-goal
 - tapOn:
     id: goal-continue
@@ -115,9 +125,11 @@ appId: host.exp.exponent
     id: home-name
     text: "Bry"
 # Home fades in; a tab tap during the fade can be lost.
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Profile"
 - scrollUntilVisible:
     element: "Daily goal"

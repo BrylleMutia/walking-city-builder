@@ -5,6 +5,7 @@ appId: host.exp.exponent
 - runFlow: shared/open-app.yaml
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element:
       id: open-components
@@ -19,7 +20,8 @@ appId: host.exp.exponent
 - tapOn:
     text: "\\+5000"
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - assertVisible: "17,480"
 
 # Toasts: "Stack x3" shows three 15 s toasts (regular 4 s toasts close before
@@ -60,7 +62,8 @@ appId: host.exp.exponent
 - tapOn:
     id: gallery-bell-plus
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 06-bell
 
 # Delete: open the panel, confirm.
@@ -70,7 +73,8 @@ appId: host.exp.exponent
 - tapOn:
     id: gallery-delete-bin
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 06-delete-open
 - tapOn:
     id: gallery-delete-confirm

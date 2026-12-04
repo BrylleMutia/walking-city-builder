@@ -8,6 +8,7 @@ appId: host.exp.exponent
 # A second city costs 1,000 Wood: top up with 2 x 5,000 test steps (~1,000 Wood).
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element:
       id: add-5000
@@ -17,16 +18,19 @@ appId: host.exp.exponent
     retryTapIfNoChange: false
 # Either tap can cross today's goal (it depends on the goal and steps left by
 # earlier runs), and its popup would cover the button.
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - runFlow: shared/close-goal-reached.yaml
 - tapOn:
     id: add-5000
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - runFlow: shared/close-goal-reached.yaml
 
 - tapOn:
     id: tab-city
+    waitToSettleTimeoutMs: 1500
 
 # The town name opens the switcher.
 - tapOn:
@@ -34,7 +38,8 @@ appId: host.exp.exponent
 - extendedWaitUntil:
     visible: "Your cities"
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 
 # A second city left over by an interrupted run: delete it first.
 - runFlow:
@@ -45,7 +50,8 @@ appId: host.exp.exponent
       - tapOn:
           id: city-delete-1-bin
           retryTapIfNoChange: false
-      - waitForAnimationToEnd
+      - waitForAnimationToEnd:
+          timeout: 3000
       - tapOn:
           id: city-delete-1-confirm
           retryTapIfNoChange: false
@@ -84,7 +90,8 @@ appId: host.exp.exponent
     id: city-map
     retryTapIfNoChange: false
 - assertVisible: "[1-6] of 256 lots built"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 10-city-second
 
 # Back to the first city: its town is untouched (04 built in it).
@@ -94,7 +101,8 @@ appId: host.exp.exponent
     visible:
       id: city-row-1
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 10-sheet-two
 - tapOn:
     id: city-row-0
@@ -140,7 +148,8 @@ appId: host.exp.exponent
     visible:
       id: clear-city-modal
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 10-clear-confirm
 - tapOn:
     id: clear-city-confirm
@@ -158,7 +167,8 @@ appId: host.exp.exponent
 - tapOn:
     id: city-delete-1-bin
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: city-delete-1-confirm
     retryTapIfNoChange: false

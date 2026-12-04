@@ -2,18 +2,21 @@ appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Walker"
 - assertVisible: "This week"
 - takeScreenshot: 01-home
 
 - tapOn:
     id: tab-city
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "My city"
 - assertVisible: "An empty lawn, for now"
 - takeScreenshot: 01-city-empty
 
 - tapOn:
     id: tab-shop
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Pack shop"
 - assertVisible:
     id: set-card-cozy-downtown
@@ -21,6 +24,7 @@ appId: host.exp.exponent
 
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 # The tab keeps its scroll position, so return to the top first.
 - scrollUntilVisible:
     element: "Lifetime steps"
@@ -38,3 +42,4 @@ appId: host.exp.exponent
 
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500

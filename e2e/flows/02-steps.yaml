@@ -2,6 +2,7 @@ appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500
 - assertVisible:
     id: steps-today
     text: "0"

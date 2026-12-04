@@ -8,6 +8,7 @@ appId: host.exp.exponent
 # Home: scroll down and back up.
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element: "This week"
     direction: DOWN
@@ -20,6 +21,7 @@ appId: host.exp.exponent
 # Shop: the pack row and the carousel still move sideways inside the wrapped page.
 - tapOn:
     id: tab-shop
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Pack shop"
 - scrollUntilVisible:
     element:
@@ -29,7 +31,8 @@ appId: host.exp.exponent
     from:
       id: set-card-cozy-downtown
     direction: LEFT
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - assertVisible:
     id: set-card-blossom-gardens
 - scrollUntilVisible:
@@ -40,12 +43,14 @@ appId: host.exp.exponent
     from:
       id: featured-carousel
     direction: LEFT
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 12-shop-swiped
 
 # Profile: scrolls to the bottom and back.
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element: "Settings"
     direction: DOWN
@@ -54,3 +59,4 @@ appId: host.exp.exponent
     direction: UP
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500

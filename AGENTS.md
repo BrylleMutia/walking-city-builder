@@ -174,7 +174,7 @@ npm run typecheck            # tsc --noEmit
 npm run lint                 # eslint . (use this; `npx expo lint` fails its ESLint version check on SDK 58)
 npm test                     # jest unit tests
 npx expo-doctor              # dependency/config diagnosis
-npm run e2e                  # full Maestro suite on the emulator (~6 min) — see Testing policy
+npm run e2e                  # full Maestro suite on the emulator (times in §7) — see Testing policy
 npm run e2e -- -Flow 02-steps.yaml   # one flow
 npm run e2e:emulator [-- -ColdBoot]  # boot the emulator
 npm run e2e:shot -- -Name foo        # screenshot the emulator → e2e-artifacts/shots/foo.png
@@ -367,9 +367,30 @@ The visual language follows a travel-app reference: **mint background, white rou
 
 If the user says stop, stop the run immediately and make sure no Maestro/runner processes are left.
 
+**Before running any tests, state the estimated runtime of what you're about to run (per flow and total); while a run is going, say how far along it is against that estimate; afterwards report the actual time.** Applies to e2e flows, the full suite, `npm test`, typecheck and lint. Use the table below; when a time is off by a lot, update the table.
+
+### How long it takes (measured)
+Measured on the `Pixel_10_Pro` emulator, Maestro 2.12.1, with `run.ps1`'s default reduced motion (2026-12-04, #71). Each `npm run e2e` call adds ~20 s of setup, plus ~1 min when it has to restart Expo Go (first run after a `-FullMotion` run or the other way round, or after the app was restarted by hand).
+
+| Check | Time | Before #71 (2026-12-03) |
+|---|---|---|
+| `npm run typecheck` | 14 s | |
+| `npm run lint` | 39 s | |
+| `npm test` (364 tests) | 31 s | |
+| `00-reset` | 35–55 s (130 s with a cold start) | 100–118 s |
+| `01-tabs` | 38 s | 90 s |
+| `12-pull-to-refresh` | 29 s | 120 s |
+| `02-steps` | 9 s | 41 s |
+| `03-buy-and-open` | 58–63 s | 188 s |
+| `09-all-packs` | 111 s | 377–386 s |
+| `11-notifications` | 60 s with `-FullMotion`; fails with reduced motion until #76 | 35 s |
+| `04`, `05`, `06`, `07`, `08`, `10`, `13`, full suite | not measured yet: with reduced motion the suite stops at `04` / `11` until #76 | 39, 55, 165, 185, 33, 188, 48 s; suite ~25 min |
+
 ### E2E setup (Android emulator + Expo Go + Maestro)
 - Emulator: Android Studio AVD `Pixel_10_Pro` (Android 17). Fallback `loro-verification-api35` only if something is incompatible — say so when you switch.
 - Maestro is installed at `%USERPROFILE%\.maestro\bin`. Scripts disable its analytics.
+- **Reduced motion by default:** `run.ps1` sets the emulator's three animation scales to 0 for the run and restores them in a `finally` (a killed run is undone by the next one). Without it, Maestro waits out every tap and swipe on screens whose loops never stop. `-FullMotion` keeps animations on, for changes to animation; with it, `03` fails on a tear in most runs until #69 is fixed. Don't use `-FullMotion` for routine checks.
+- **Flow timing rules:** every `waitForAnimationToEnd` has `timeout: 3000`; taps and swipes on screens that keep animating get `waitToSettleTimeoutMs: 1500` (Maestro 2.12.1 applies it before and after the tap). `shared/open-app.yaml` reuses an app that already shows its tabs; pass `env: { COLD: "true" }` for a real restart.
 - **Two dev servers**: 8081 (tunnel, `--dev-client`, for the user's phone and its dev build — leave it alone) and **8082 (local, `--go`, for the emulator/tests)**. With `expo-dev-client` installed, `expo start` targets the dev build unless given `--go`. A tunnel server sends the emulator over the internet, which fails.
 - The emulator reaches Metro via **`adb reverse tcp:8082 tcp:8082`** and `exp://localhost:8082` (the `10.0.2.2` alias fails to download the bundle on this image). `start-app.ps1` sets this up.
 - `start-app.ps1` installs the Expo Go version matching the SDK if the emulator has another one.

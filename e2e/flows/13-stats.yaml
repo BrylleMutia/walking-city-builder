@@ -6,6 +6,7 @@ appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-profile
+    waitToSettleTimeoutMs: 1500
 # The tab keeps its scroll position, so return to the top first.
 - scrollUntilVisible:
     element:
@@ -24,7 +25,8 @@ appId: host.exp.exponent
 - assertVisible:
     id: stats-chart-label
     text: "Last 7 days"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 13-stats-chart-7d
 - tapOn:
     id: stats-range-30
@@ -32,7 +34,8 @@ appId: host.exp.exponent
 - assertVisible:
     id: stats-chart-label
     text: "Last 30 days"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 13-stats-chart-30d
 - tapOn:
     id: stats-range-7
@@ -53,7 +56,8 @@ appId: host.exp.exponent
       id: stats-goal-days
     direction: DOWN
 - assertVisible: "Last 30 days"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 13-stats-walking
 
 - scrollUntilVisible:
@@ -65,7 +69,8 @@ appId: host.exp.exponent
     id: stats-set-cozy-downtown
 - assertVisible:
     id: stats-packs
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 13-stats-collection
 
 # The chart made the page taller: the header is off screen by now.
