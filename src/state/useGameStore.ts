@@ -22,6 +22,7 @@ import { markRead, mergeServerNotices, type Notice } from './notifications';
 import { applyServerState, toPackCards, toPlaced, type ServerState } from './serverState';
 import { requestReschedule } from './reminderSync';
 import { resyncSteps } from './stepResync';
+import type { PlayerStats } from './statsState';
 
 /**
  * Step sensor: `unavailable` = this phone/build can't count steps (Expo Go on
@@ -122,6 +123,17 @@ interface GameStore extends G.GameData, Settings {
    * Differs from what's wanted → registered again on the next connect (like `profilePending`).
    */
   pushSent: PushSent | null;
+  /**
+   * Persisted: the last all-time stats from the server (stats page, All time);
+   * null until the page first loads them. Shown offline as last known.
+   */
+  allTimeStats: PlayerStats | null;
+  /**
+   * Fetches `allTimeStats` (`get_my_stats`). Only the stats page calls it (on
+   * open and after a pull), never `connect()`: it scans every day and pack.
+   * False when it couldn't (offline); no toast, the page says so itself.
+   */
+  loadAllTimeStats: () => Promise<boolean>;
 
   /** Signs in (anonymously), uploads steps walked offline, then loads the server state. */
   connect: () => Promise<void>;
@@ -241,6 +253,8 @@ let pushing: Promise<void> | null = null;
 let pushAgain = false;
 /** Bumped when the phone's account changes, so a late push answer can't be credited to the new one. */
 let accountGen = 0;
+/** Bumped when the stats are wiped (account switch, reset), so an answer already on its way can't bring them back. */
+let statsGen = 0;
 
 /** The server's profile is truth, except while a local change is still waiting to be sent. */
 const keepLocalProfile = <T extends G.GameData>(
@@ -550,6 +564,7 @@ export const useGameStore = create<GameStore>()(
       const clearAccountData = (extra: Partial<GameStore>) => {
         localGen++;
         accountGen++;
+        statsGen++;
         inflightCity = [];
         offlineNoticeShown = false;
         set({
@@ -565,6 +580,7 @@ export const useGameStore = create<GameStore>()(
           packReadyNotified: false,
           // The next connect registers the token for the new account (the server moves it).
           pushSent: null,
+          allTimeStats: null,
           ...extra,
         });
       };
@@ -610,6 +626,7 @@ export const useGameStore = create<GameStore>()(
         packReadyNotified: false,
         pushNews: true,
         pushSent: null,
+        allTimeStats: null,
 
         connect: () => {
           connecting ??= (async () => {
@@ -663,6 +680,16 @@ export const useGameStore = create<GameStore>()(
             }
           })();
           return connecting;
+        },
+        loadAllTimeStats: async () => {
+          const gen = statsGen;
+          try {
+            const stats = await api.getMyStats();
+            if (gen === statsGen) set({ allTimeStats: stats });
+            return true;
+          } catch {
+            return false;
+          }
         },
         refreshAll: async () => {
           // Steps first, so the sync below already credits them.
@@ -1018,6 +1045,7 @@ export const useGameStore = create<GameStore>()(
           try {
             await api.resetProgress();
             localGen++;
+            statsGen++;
             // The server keeps the name and avatar through a reset; so do we.
             set((cur) => ({
               ...G.initialData(),
@@ -1034,6 +1062,8 @@ export const useGameStore = create<GameStore>()(
               // A fresh start earns the daily-goal moment again (and keeps test runs repeatable).
               goalCelebratedDay: null,
               packReadyNotified: false,
+              // Every all-time number starts again from zero; the stats page loads them anew.
+              allTimeStats: null,
             }));
             await refresh();
             return true;

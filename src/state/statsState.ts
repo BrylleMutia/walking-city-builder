@@ -72,3 +72,24 @@ export function toPlayerStats(raw: unknown): PlayerStats {
     woodSpentOnPacks: count(s.wood_spent_on_packs),
   };
 }
+
+/**
+ * A cached `PlayerStats` (the store's `allTimeStats`) back from disk. Same
+ * tolerance as the server's answer, so it goes through `toPlayerStats` under
+ * the server's key names. Anything that isn't an object is "never loaded"
+ * (null), so the stats page shows its placeholder instead of zeros.
+ */
+export function sanitizePlayerStats(v: unknown): PlayerStats | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const s = v as Record<string, unknown>;
+  return toPlayerStats({
+    days_walked: s.daysWalked,
+    best_day: s.bestDay,
+    longest_streak: s.longestStreak,
+    months: s.months,
+    pulls: s.pulls,
+    foils: s.foils,
+    packs_by_set: s.packsBySet,
+    wood_spent_on_packs: s.woodSpentOnPacks,
+  });
+}
