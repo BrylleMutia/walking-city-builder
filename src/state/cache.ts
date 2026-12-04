@@ -17,6 +17,7 @@ import {
 import { DEFAULT_NOTIFY, REMINDER_PRESETS, type NotifySettings, type ReminderPreset } from '../logic/reminders';
 import { sanitizePushSent, type PushSent } from '../logic/push';
 import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
+import { sanitizePlayerStats, type PlayerStats } from './statsState';
 
 /**
  * The on-disk cache of the game store (zustand persist) and how old caches are
@@ -27,7 +28,7 @@ import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 12;
+export const CACHE_VERSION = 13;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -65,6 +66,8 @@ export interface CachedData extends GameData {
   pushNews: boolean;
   /** The push token and news choice the server confirmed for this account; null = register on the next connect. */
   pushSent: PushSent | null;
+  /** The last `get_my_stats()` answer (stats page, All time); null until the page first loads it. */
+  allTimeStats: PlayerStats | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -217,6 +220,7 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     packReadyNotified: bool(r.packReadyNotified, false),
     pushNews: bool(r.pushNews, true),
     pushSent: sanitizePushSent(r.pushSent),
+    allTimeStats: sanitizePlayerStats(r.allTimeStats),
   };
 }
 
@@ -256,6 +260,7 @@ export function toCache(s: CachedData): CachedData {
     packReadyNotified: s.packReadyNotified,
     pushNews: s.pushNews,
     pushSent: s.pushSent,
+    allTimeStats: s.allTimeStats,
   };
 }
 
@@ -292,6 +297,9 @@ export function toCache(s: CachedData): CachedData {
  * - 12: per-day goals (server migration `daily_step_goal`): adds `historyGoals`,
  *   empty until the next sync, so every past day is judged against the current
  *   goal until then, as before. Sanitize fills it in.
+ * - 13: all-time stats (server function `get_my_stats`, #62): adds
+ *   `allTimeStats`, null until the stats page first loads it. Nothing older to
+ *   convert; sanitize fills it in (and reads a broken one as null).
  *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {

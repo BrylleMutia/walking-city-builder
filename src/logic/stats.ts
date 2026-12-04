@@ -1,3 +1,4 @@
+import { RARITY_ORDER, type Rarity } from '../data/rarity';
 import type { CardSet } from '../data/sets/types';
 import {
   activeCityOf,
@@ -188,4 +189,61 @@ export function collectionStats(
     cities: Math.max(1, s.cities.length),
     lots,
   };
+}
+
+// ── All time (stats page, #64) ──────────────────────────────────────────────
+// From `get_my_stats()` (the store's `allTimeStats`), not the 30-day cache.
+
+export interface MonthBar {
+  /** 'YYYY-MM'. */
+  month: string;
+  steps: number;
+  /** Bar height as a share of the best month, 0–1. */
+  height: number;
+  /** The last month: the server's list ends with the current one. */
+  current: boolean;
+}
+
+/** One bar per month, scaled to the best month (nothing walked yet → every bar 0). */
+export function monthBars(months: { month: string; steps: number }[]): MonthBar[] {
+  const max = months.reduce((m, x) => Math.max(m, x.steps), 0);
+  return months.map((x, i) => ({
+    month: x.month,
+    steps: x.steps,
+    height: max > 0 ? x.steps / max : 0,
+    current: i === months.length - 1,
+  }));
+}
+
+/** The first day of a 'YYYY-MM' month, local time (built from parts, like `dateOfKey`). */
+export function dateOfMonth(month: string): Date {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1);
+}
+
+/** The months chart's accessibility label: "Last 12 months: 412,000 steps, most in October 2026". */
+export function monthsSummary(months: { month: string; steps: number }[]): string {
+  const total = months.reduce((n, x) => n + x.steps, 0);
+  const head = `Last ${months.length} ${months.length === 1 ? 'month' : 'months'}: ${fmt(total)} steps`;
+  if (total === 0) return head;
+  // The earliest month wins a tie, like the server's best day.
+  const best = months.reduce((b, x) => (x.steps > b.steps ? x : b));
+  return `${head}, most in ${dateOfMonth(best.month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`;
+}
+
+export interface PullBar {
+  rarity: Rarity;
+  count: number;
+  /** Bar length as a share of the most-pulled rarity, 0–1. */
+  share: number;
+}
+
+/** A bar per rarity, lowest first, scaled to the most-pulled one, plus the total. */
+export function pullBars(pulls: Record<Rarity, number>): { bars: PullBar[]; total: number } {
+  const max = RARITY_ORDER.reduce((m, r) => Math.max(m, pulls[r] ?? 0), 0);
+  const bars = RARITY_ORDER.map((rarity) => {
+    const count = pulls[rarity] ?? 0;
+    return { rarity, count, share: max > 0 ? count / max : 0 };
+  });
+  return { bars, total: bars.reduce((n, b) => n + b.count, 0) };
 }

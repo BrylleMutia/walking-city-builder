@@ -5,6 +5,16 @@ import { initialData } from './gameLogic';
 const TODAY = '2026-11-17';
 const HOME = '11111111-1111-4111-8111-111111111111';
 const HARBOR = '22222222-2222-4222-8222-222222222222';
+const ALL_TIME = {
+  daysWalked: 40,
+  bestDay: { day: '2026-10-02', steps: 18000 },
+  longestStreak: 6,
+  months: [{ month: '2026-11', steps: 210000 }],
+  pulls: { common: 20, uncommon: 9, rare: 4, epic: 1, legendary: 1 },
+  foils: 3,
+  packsBySet: { 'cozy-downtown': 7 },
+  woodSpentOnPacks: 2100,
+};
 
 describe('sanitizeCache', () => {
   it('turns garbage into a fresh-player cache', () => {
@@ -30,6 +40,7 @@ describe('sanitizeCache', () => {
         packReadyNotified: false,
         pushNews: true,
         pushSent: null,
+        allTimeStats: null,
       });
     }
   });
@@ -89,6 +100,7 @@ describe('sanitizeCache', () => {
       packReadyNotified: true,
       pushNews: false,
       pushSent: { token: 'ExponentPushToken[abc]', news: false },
+      allTimeStats: ALL_TIME,
     };
     expect(sanitizeCache(good, TODAY)).toEqual(good);
   });
@@ -358,6 +370,14 @@ describe('migrateCache', () => {
       sanitizeCache({ historyGoals: { '2026-11-15': 500, '2026-11-14': 31000, nope: 6000, '2026-11-13': '8000', '2026-11-12': 8000 } }, TODAY)
         .historyGoals,
     ).toEqual({ '2026-11-12': 8000 });
+  });
+
+  it('adds v13 all-time stats, empty until the stats page loads them', () => {
+    expect(migrateCache({ ...initialData(TODAY) }, 12, TODAY).allTimeStats).toBeNull();
+    expect(migrateCache({ ...initialData(TODAY), allTimeStats: ALL_TIME }, CACHE_VERSION, TODAY).allTimeStats).toEqual(ALL_TIME);
+    // A broken entry reads as "never loaded"; broken fields inside one are repaired one by one.
+    expect(sanitizeCache({ allTimeStats: 'lots' }, TODAY).allTimeStats).toBeNull();
+    expect(sanitizeCache({ allTimeStats: { ...ALL_TIME, foils: -1 } }, TODAY).allTimeStats).toEqual({ ...ALL_TIME, foils: 0 });
   });
 
   it('repairs broken reminder settings', () => {

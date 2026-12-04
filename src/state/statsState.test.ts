@@ -1,4 +1,4 @@
-import { toPlayerStats } from './statsState';
+import { sanitizePlayerStats, toPlayerStats } from './statsState';
 
 const zeroPulls = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 };
 
@@ -94,5 +94,50 @@ describe('toPlayerStats', () => {
 
   it('drops a best day without steps', () => {
     expect(toPlayerStats({ best_day: { day: '2026-12-01', steps: 0 } }).bestDay).toBeNull();
+  });
+});
+
+describe('sanitizePlayerStats', () => {
+  const cached = {
+    daysWalked: 9,
+    bestDay: { day: '2025-10-29', steps: 20000 },
+    longestStreak: 4,
+    months: [
+      { month: '2026-11', steps: 60000 },
+      { month: '2026-12', steps: 12000 },
+    ],
+    pulls: { common: 2, uncommon: 0, rare: 1, epic: 1, legendary: 1 },
+    foils: 2,
+    packsBySet: { 'cozy-downtown': 2 },
+    woodSpentOnPacks: 1100,
+  };
+
+  it('keeps a cached result unchanged', () => {
+    expect(sanitizePlayerStats(cached)).toEqual(cached);
+    expect(sanitizePlayerStats(JSON.parse(JSON.stringify(cached)))).toEqual(cached);
+  });
+
+  it('reads anything but an object as never loaded', () => {
+    for (const v of [undefined, null, 0, 'x', [], true]) expect(sanitizePlayerStats(v)).toBeNull();
+  });
+
+  it('repairs broken fields one by one', () => {
+    expect(
+      sanitizePlayerStats({
+        ...cached,
+        daysWalked: -3,
+        bestDay: { day: 'yesterday', steps: 5 },
+        months: [{ month: '2026-13x', steps: 1 }, { month: '2026-12', steps: 'many' }],
+        pulls: { rare: 2, mythic: 9 },
+        woodSpentOnPacks: NaN,
+      }),
+    ).toEqual({
+      ...cached,
+      daysWalked: 0,
+      bestDay: null,
+      months: [{ month: '2026-12', steps: 0 }],
+      pulls: { ...zeroPulls, rare: 2 },
+      woodSpentOnPacks: 0,
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,13 +8,17 @@ import { useShallow } from 'zustand/react/shallow';
 import { AnimatedCounter } from '../components/ui/AnimatedCounter';
 import { AppText } from '../components/ui/AppText';
 import { GlowTag } from '../components/ui/GlowTag';
+import { MonthsChart, monthsKey } from '../components/stats/MonthsChart';
+import { PullsByRarity } from '../components/stats/PullsByRarity';
 import { StepsChart } from '../components/stats/StepsChart';
 import { Card, IconButton, SectionHeader, formatNumber, type FeatherName } from '../components/ui/kit';
 import { Screen } from '../components/ui/Screen';
 import { Tap } from '../components/ui/Tap';
+import { WoodIcon } from '../components/ui/WoodIcon';
 import { PLAYABLE_SETS } from '../data/sets';
 import { collectionStats, dateOfKey, levelProgress, walkingStats } from '../logic/stats';
 import { streak } from '../state/gameLogic';
+import type { PlayerStats } from '../state/statsState';
 import { useGameStore } from '../state/useGameStore';
 import { colors } from '../theme/tokens';
 import { riseIn } from '../theme/motion';
@@ -29,6 +33,9 @@ const TINT = {
  * Your stats (Profile → "Your stats"): the walking numbers of the last 30 days
  * the phone keeps, plus collection and town progress. Display only, built from
  * the cached state, so it works offline; a pull refreshes it from the server.
+ * The All time section (#64) comes from `get_my_stats()`, fetched when the
+ * page opens and after a pull (never on every connect), and kept in the store
+ * so the last numbers show offline.
  */
 export default function StatsScreen() {
   const s = useGameStore(
@@ -45,8 +52,22 @@ export default function StatsScreen() {
       cities: st.cities,
       activeCityId: st.activeCityId,
       refreshAll: st.refreshAll,
+      allTimeStats: st.allTimeStats,
+      loadAllTimeStats: st.loadAllTimeStats,
     })),
   );
+  const { refreshAll, loadAllTimeStats } = s;
+  const [allTime, setAllTime] = useState<AllTimeStatus>('loading');
+  useEffect(() => {
+    void loadAllTimeStats().then((ok) => setAllTime(ok ? 'done' : 'failed'));
+  }, [loadAllTimeStats]);
+  const onRefresh = useCallback(async () => {
+    const online = await refreshAll();
+    // Offline, don't wait another 15 s for a second request that can't get through.
+    const ok = online && (await loadAllTimeStats());
+    setAllTime(ok ? 'done' : 'failed');
+    return online;
+  }, [refreshAll, loadAllTimeStats]);
   // The store's own day, so the window and `stepsToday` always agree (even before midnight's rollover lands).
   const today = useMemo(() => dateOfKey(s.dateKey), [s.dateKey]);
   const walk = useMemo(() => walkingStats(s, today), [s, today]);
@@ -55,7 +76,7 @@ export default function StatsScreen() {
   const coll = useMemo(() => collectionStats(s, PLAYABLE_SETS), [s]);
 
   return (
-    <Screen onRefresh={s.refreshAll}>
+    <Screen onRefresh={onRefresh}>
       <View className="flex-row items-center">
         <IconButton icon="chevron-left" onPress={() => router.back()} accessibilityLabel="Back" testID="stats-back" />
         <AppText weight="heavy" className="text-2xl flex-1 ml-3">
@@ -181,6 +202,9 @@ export default function StatsScreen() {
           />
         )}
       </Animated.View>
+
+      {/* ── All time (#64) ─────────────────────────────────── */}
+      <AllTimeSection stats={s.allTimeStats} status={allTime} />
     </Screen>
   );
 }
@@ -281,3 +305,92 @@ function EmptyLine({
     </View>
   );
 }
+
+type AllTimeStatus = 'loading' | 'done' | 'failed';
+
+/**
+ * Every day and pack since the start, from the server (`allTimeStats`). The
+ * last answer stays in the store, so it shows at once (and offline) while a
+ * fresh one loads. Without any: quiet placeholders until the first answer, or
+ * one line when it can't be reached. Never a toast: the page opened fine.
+ */
+function AllTimeSection({ stats, status }: { stats: PlayerStats | null; status: AllTimeStatus }) {
+  return (
+    <Animated.View entering={riseIn(180)} className="mt-8" testID="stats-alltime">
+      <SectionHeader title="All time" />
+      {stats ? (
+        <>
+          {stats.months.length > 0 && <MonthsChart key={monthsKey(stats.months)} months={stats.months} />}
+          <View className="flex-row mt-3" style={{ gap: 12 }}>
+            <Tile icon="zap" tint="accent" label="Longest streak" testID="stats-longest-streak">
+              <AppText weight="heavy" className="text-xl" numberOfLines={1}>
+                {stats.longestStreak}
+                <AppText weight="semi" tone="soft" className="text-xs">
+                  {stats.longestStreak === 1 ? ' day' : ' days'}
+                </AppText>
+              </AppText>
+            </Tile>
+            <Tile icon="award" tint="primary" label="Best day ever" testID="stats-best-ever">
+              <AnimatedCounter value={stats.bestDay?.steps ?? 0} size={20} />
+              {stats.bestDay && (
+                <AppText weight="semi" tone="soft" className="text-xs" numberOfLines={1}>
+                  {dateOfKey(stats.bestDay.day).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </AppText>
+              )}
+            </Tile>
+          </View>
+          <View className="flex-row mt-3" style={{ gap: 12 }}>
+            <Tile icon="calendar" tint="sky" label="Days walked" testID="stats-days-walked">
+              <AnimatedCounter value={stats.daysWalked} size={20} />
+            </Tile>
+            <Tile icon="shopping-bag" tint="accent" label="Wood spent on packs" testID="stats-wood-spent">
+              <View className="flex-row items-center">
+                <WoodIcon size={18} style={{ marginRight: 4 }} />
+                <AnimatedCounter value={stats.woodSpentOnPacks} size={20} />
+              </View>
+            </Tile>
+          </View>
+          <View className="mt-3">
+            <PullsByRarity pulls={stats.pulls} foils={stats.foils} />
+          </View>
+        </>
+      ) : status === 'failed' ? (
+        <EmptyLine
+          icon="wifi-off"
+          text="All-time stats need a connection. Pull down to try again."
+          testID="stats-alltime-offline"
+        />
+      ) : (
+        <AllTimePlaceholder />
+      )}
+    </Animated.View>
+  );
+}
+
+/** Grey shapes where the chart and tiles will be: no spinner, no text to read. */
+function AllTimePlaceholder() {
+  return (
+    <View accessible accessibilityLabel="Loading all-time stats" testID="stats-alltime-loading">
+      <Card className="p-4">
+        <View className="h-3 w-24 rounded-full bg-line" />
+        <View className="h-6 w-32 rounded-full bg-line mt-2" />
+        <View className="flex-row items-end mt-5" style={{ height: 96, gap: 6 }}>
+          {PLACEHOLDER_BARS.map((h, i) => (
+            <View key={i} className="flex-1 rounded-md bg-line" style={{ height: `${h}%` }} />
+          ))}
+        </View>
+      </Card>
+      <View className="flex-row mt-3" style={{ gap: 12 }}>
+        <View className="flex-1 h-24 rounded-tile bg-line" />
+        <View className="flex-1 h-24 rounded-tile bg-line" />
+      </View>
+    </View>
+  );
+}
+
+/** A gentle, fixed skyline for the placeholder chart. */
+const PLACEHOLDER_BARS = [30, 45, 38, 55, 48, 62, 40, 58, 50, 66, 52, 35];

@@ -1,5 +1,5 @@
-# Profile → "Your stats": the page opens with its Walking and Collection & town
-# sections, and the back button returns to Profile. Runs after 10-cities, so
+# Profile → "Your stats": the page opens with its Walking, Collection & town
+# and All time sections, and the back button returns to Profile. Runs after 10-cities, so
 # there are steps, opened packs and buildings to count (the numbers themselves
 # are covered by src/logic/stats.test.ts).
 appId: host.exp.exponent
@@ -72,6 +72,55 @@ appId: host.exp.exponent
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 13-stats-collection
+
+# All time (#64): loaded from get_my_stats() when the page opens. The numbers
+# are mapped and sanitized in statsState.test.ts; the maths in stats.test.ts.
+# The bars themselves, centred: the card's top edge alone can peek in with
+# the bars still below the fold.
+- scrollUntilVisible:
+    element:
+      id: stats-months-bars
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- assertVisible: "All time"
+- assertVisible:
+    id: stats-months-label
+    text: "Last 12 months"
+# Tap the middle of the bars: one month is read out instead of the year.
+- tapOn:
+    id: stats-months-bars
+    retryTapIfNoChange: false
+- assertNotVisible:
+    id: stats-months-label
+    text: "Last 12 months"
+- waitForAnimationToEnd
+- takeScreenshot: 13-stats-months-picked
+# The same month again: back to the year's total.
+- tapOn:
+    id: stats-months-bars
+    retryTapIfNoChange: false
+- assertVisible:
+    id: stats-months-label
+    text: "Last 12 months"
+- assertVisible:
+    id: stats-longest-streak
+- assertVisible:
+    id: stats-best-ever
+- scrollUntilVisible:
+    element:
+      id: stats-pulls-foils
+    direction: DOWN
+- assertVisible:
+    id: stats-days-walked
+- assertVisible:
+    id: stats-wood-spent
+- assertVisible:
+    id: stats-pulls-common
+- assertVisible:
+    id: stats-pulls-legendary
+- waitForAnimationToEnd
+- takeScreenshot: 13-stats-all-time
 
 # The chart made the page taller: the header is off screen by now.
 - scrollUntilVisible:
