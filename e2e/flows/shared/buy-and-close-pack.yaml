@@ -1,0 +1,52 @@
+# Buys one pack of ${SET} from the Shop and closes the pack screen while it is
+# still sealed: buyPack already put the cards in the collection, and
+# 03-buy-and-open covers the opening itself. Ends on the Shop. Needs enough Wood.
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-shop
+    waitToSettleTimeoutMs: 1500
+# The Booster packs row scrolls sideways (its cards sit at ~46-70% of the
+# height): swipe it left until the set's card shows.
+- repeat:
+    while:
+      notVisible:
+        id: set-card-${SET}
+    times: 3
+    commands:
+      - swipe:
+          start: 85%, 57%
+          end: 20%, 57%
+          duration: 400
+          waitToSettleTimeoutMs: 1500
+- swipe:
+    start: 85%, 57%
+    end: 20%, 57%
+    duration: 400
+    waitToSettleTimeoutMs: 1500
+- tapOn:
+    id: set-card-${SET}
+- assertVisible: "About this set"
+- takeScreenshot: 09-${SET}-detail
+- tapOn:
+    id: buy-pack
+    retryTapIfNoChange: false
+
+# The sealed pack shows once the server answered: the cards are ours now.
+- extendedWaitUntil:
+    visible: ".*along the top edge.*"
+    timeout: 10000
+- takeScreenshot: 09-${SET}-sealed
+- tapOn:
+    id: close-pack
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
+- extendedWaitUntil:
+    visible: "Your cards are safe"
+    timeout: 5000
+# Back from the set page to the Shop tab.
+- back
+- extendedWaitUntil:
+    visible:
+      id: tab-index
+    timeout: 5000
