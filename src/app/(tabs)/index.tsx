@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
+import { GoalRingCenter } from '../../components/home/GoalRingCenter';
 import { NextPackCard } from '../../components/home/NextPackCard';
 import { WeekRings } from '../../components/home/WeekSteps';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
@@ -138,9 +139,8 @@ export default function HomeScreen() {
         </View>
         <Card className="absolute left-3 right-3 bottom-3 p-4 rounded-tile flex-row items-center">
           <ProgressRing size={62} stroke={8} progress={pct}>
-            <AppText weight="heavy" className="text-xs">
-              {Math.min(999, Math.round(pct * 100))}%
-            </AppText>
+            {/* Same rule as the subtitle's "goal reached!", so the two never disagree. */}
+            <GoalRingCenter pct={pct} done={toGo === 0} />
           </ProgressRing>
           <View className="flex-1 ml-3.5">
             <AnimatedCounter value={s.stepsToday} size={24} testID="steps-today" />
