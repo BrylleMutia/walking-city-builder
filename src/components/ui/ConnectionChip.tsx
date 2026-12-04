@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { useGameStore } from '../../state/useGameStore';
+import { entrance } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { AppText } from './AppText';
 import { Tap } from './Tap';
@@ -40,7 +41,7 @@ export function ConnectionChip({ className = '' }: { className?: string }) {
         : 'Offline. Steps still count; tap to retry.';
 
   return (
-    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} className={className}>
+    <Animated.View entering={entrance(FadeIn.duration(200))} exiting={FadeOut.duration(150)} className={className}>
       <Tap
         onPress={offline ? () => void connect() : undefined}
         disabled={!offline}

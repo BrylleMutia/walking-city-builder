@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { Easing, FadeOut, Keyframe, ReduceMotion } from 'react-native-reanimated';
 
+import { entrance } from '../../theme/motion';
 import { cardShadow } from '../../theme/tokens';
 
 const CARET = 14;
@@ -51,7 +52,7 @@ export function Popover({ open, onClose, style, caretX, children, testID }: Popo
       {/* Catches the first touch anywhere else on screen and closes the popover. */}
       <View style={StyleSheet.absoluteFill} onTouchStart={onClose} testID={testID ? `${testID}-backdrop` : undefined} />
       <Animated.View
-        entering={POP_IN}
+        entering={entrance(POP_IN)}
         exiting={POP_OUT}
         testID={testID}
         style={[{ position: 'absolute', transformOrigin: `${caretX}px 100%` }, style]}

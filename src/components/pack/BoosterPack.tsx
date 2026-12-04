@@ -95,6 +95,9 @@ export const BoosterPack = memo(function BoosterPack({
     onDeactivate: (e) => {
       'worklet';
       if (mode.value !== MODE_TEAR) return;
+      // The release event carries the last stretch of the drag, which onUpdate never
+      // saw: judge where the finger actually lifted, not the last frame drawn.
+      progress.value = clamp(startProgress.value + e.translationX / (W * 0.92), 0, 1);
       const wasOpen = startProgress.value > 0.5;
       let open: boolean;
       if (e.velocityX > FLICK_VELOCITY) open = true;

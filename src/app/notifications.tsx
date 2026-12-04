@@ -14,6 +14,7 @@ import { reminderRoute } from '../logic/reminders';
 import { stepsForWood } from '../state/gameLogic';
 import { timeAgo, unreadCount, welcomeNextStep, type Notice } from '../state/notifications';
 import { useGameStore } from '../state/useGameStore';
+import { entrance } from '../theme/motion';
 import { cardShadow, colors } from '../theme/tokens';
 
 type MciName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -22,7 +23,7 @@ type MciName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 // while its content fades, so it reads as one calm motion rather than a bounce.
 const EASE = Easing.out(Easing.cubic);
 const RESIZE = LinearTransition.duration(220).easing(EASE);
-const CONTENT_IN = FadeIn.duration(180).delay(60).easing(EASE);
+const CONTENT_IN = entrance(FadeIn.duration(180).delay(60).easing(EASE));
 const CONTENT_OUT = FadeOut.duration(100);
 
 /**
@@ -232,7 +233,7 @@ function WelcomeGuide() {
         {STEPS.map((step, i) => (
           <Animated.View
             key={step.title}
-            entering={FadeIn.delay(80 + i * 40).duration(160).easing(EASE)}
+            entering={entrance(FadeIn.delay(80 + i * 40).duration(160).easing(EASE))}
             className="flex-row items-center"
           >
             <View className={`w-10 h-10 rounded-tile items-center justify-center ${step.bg}`}>
