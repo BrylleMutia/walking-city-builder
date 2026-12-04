@@ -8,10 +8,12 @@ appId: host.exp.exponent
 # may cover up to 3×2 lots from (7,7); (10,7) leaves room for all of them.
 - tapOn:
     id: tab-city
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "[1-6] of 256 lots built"
 - tapOn:
     id: city-view-toggle
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - assertVisible: "Hold and drag to move · same-size buildings swap"
 - takeScreenshot: 08-top-view
 
@@ -25,7 +27,8 @@ appId: host.exp.exponent
 - tapOn:
     point: 63%, 47%
     retryTapIfNoChange: false
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - assertVisible:
     id: move-building
 - assertVisible: "[1-6] of 256 lots built"
@@ -34,6 +37,7 @@ appId: host.exp.exponent
 # Back to the 3D view.
 - tapOn:
     id: city-view-toggle
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - assertNotVisible: "Hold and drag to move · same-size buildings swap"
 - takeScreenshot: 08-iso-again

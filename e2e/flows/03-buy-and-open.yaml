@@ -2,6 +2,7 @@ appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-shop
+    waitToSettleTimeoutMs: 1500
 - tapOn:
     id: set-card-cozy-downtown
 - assertVisible: "About this set"
@@ -14,7 +15,8 @@ appId: host.exp.exponent
 - extendedWaitUntil:
     visible: ".*along the top edge.*"
     timeout: 10000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 03-pack-sealed
 
 # Tear along the top edge, left to right. The sealed pack spans ~15-85% of the
@@ -24,6 +26,7 @@ appId: host.exp.exponent
     start: 20%, 29%
     end: 82%, 29%
     duration: 900
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible: ".*Tap the pack.*"
     timeout: 5000
@@ -35,6 +38,7 @@ appId: host.exp.exponent
     start: 78%, 41%
     end: 18%, 41%
     duration: 700
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible: ".*along the top edge.*"
     timeout: 5000
@@ -42,6 +46,7 @@ appId: host.exp.exponent
     start: 20%, 29%
     end: 82%, 29%
     duration: 900
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible: ".*Tap the pack.*"
     timeout: 5000
@@ -50,38 +55,47 @@ appId: host.exp.exponent
 - tapOn:
     id: booster-pack
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible: "Card 1 of 5.*"
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 03-card-1
 - swipe:
     start: 50%, 50%
     end: 95%, 40%
     duration: 150
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 2 of 5.*"
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 3 of 5.*"
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 4 of 5.*"
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 5 of 5.*"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 03-card-5
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
       id: pack-done
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 03-summary
 # 300 starting Wood buys exactly one Cozy Downtown pack, so ~50 is left:
 # "Open another" is only offered while the player can afford one more.

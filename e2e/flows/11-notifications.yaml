@@ -8,6 +8,7 @@ appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500
 - assertVisible:
     id: home-notifications
     text: "Notifications, [1-9][0-9]* unread"
@@ -44,7 +45,8 @@ appId: host.exp.exponent
     direction: DOWN
 # The label is a child of the button, so check it on its own.
 - assertVisible: "Open the shop"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 11-welcome-open
 
 # The suggested next step goes to the Shop tab.
@@ -55,6 +57,7 @@ appId: host.exp.exponent
 # Back on Home and into the list again: the welcome stayed read.
 - tapOn:
     id: tab-index
+    waitToSettleTimeoutMs: 1500
 - tapOn:
     id: home-notifications
 - scrollUntilVisible:

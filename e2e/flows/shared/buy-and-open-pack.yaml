@@ -4,6 +4,7 @@ appId: host.exp.exponent
 ---
 - tapOn:
     id: tab-shop
+    waitToSettleTimeoutMs: 1500
 # The Booster packs row scrolls sideways (its cards sit at ~46-70% of the
 # height): swipe it left until the set's card shows.
 - repeat:
@@ -16,10 +17,12 @@ appId: host.exp.exponent
           start: 85%, 57%
           end: 20%, 57%
           duration: 400
+          waitToSettleTimeoutMs: 1500
 - swipe:
     start: 85%, 57%
     end: 20%, 57%
     duration: 400
+    waitToSettleTimeoutMs: 1500
 - tapOn:
     id: set-card-${SET}
 - assertVisible: "About this set"
@@ -32,49 +35,60 @@ appId: host.exp.exponent
 - extendedWaitUntil:
     visible: ".*along the top edge.*"
     timeout: 10000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 09-${SET}-sealed
 - swipe:
     start: 20%, 29%
     end: 82%, 29%
     duration: 900
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible: ".*Tap the pack.*"
     timeout: 5000
 - tapOn:
     id: booster-pack
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible: "Card 1 of 5.*"
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 09-${SET}-card-1
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 2 of 5.*"
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 3 of 5.*"
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 4 of 5.*"
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - assertVisible: "Card 5 of 5.*"
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 09-${SET}-card-5
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
       id: pack-done
     timeout: 5000
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 09-${SET}-summary
 - tapOn:
     id: pack-done
