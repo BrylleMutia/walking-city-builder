@@ -1,4 +1,5 @@
-# Cold-starts Expo Go and loads this project from Metro on the host machine.
+# Brings the app up on its tabs: cold-starts Expo Go and loads this project from
+# Metro on the host machine, unless the app is already open (see below).
 # start-app.ps1 maps the host's Metro port into the emulator with adb reverse,
 # so the emulator reaches it as localhost.
 # run.ps1 passes the real URL with -e METRO_URL; without one it falls back to
@@ -6,59 +7,76 @@
 # a flow's own env overrides -e, so run.ps1's value would never apply.)
 appId: host.exp.exponent
 ---
-- stopApp
-
-# Right after a force-stop, Android sometimes drops the "open project" link:
-# you land on the phone's home screen or Expo Go's own home screen instead.
-# So send the link and wait for the app, retrying a couple of times.
-- retry:
-    maxRetries: 3
-    commands:
-      # Quoted: the ternary's " : " would otherwise read as a YAML key.
-      - openLink: '${typeof METRO_URL === "undefined" ? "exp://localhost:8082" : METRO_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1'
-      # The app's greeting, the first onboarding slide (fresh install), the
-      # Wood popup (it hides the greeting from the accessibility tree), or
-      # Expo Go's developer menu covering any of them.
-      # (Not the project name: Expo Go's home screen lists it too.)
-      - extendedWaitUntil:
-          visible: "Let.s do this!?|SKIP|Your walk paid off!|Toggle performance monitor"
-          timeout: 60000
-
-# Expo Go opens its developer menu on first launch; close it if it's there.
-- runFlow:
-    when:
-      visible: "Toggle performance monitor"
-    commands:
-      - back
-
-# A fresh install (wiped Expo Go data) starts with onboarding.
+# A cold start costs ~45 s, so an app that already shows its tabs (or a popup
+# over them) is reused. Callers that need a real restart pass env COLD: "true".
+# (No default for COLD in an env block either, for the same reason.)
+- evalScript: ${output.openAppWarm = false}
 - runFlow:
     when:
       visible:
-        id: onboarding-skip
-    file: finish-onboarding.yaml
-# The app's tabs, or the Wood popup: while a Modal is up, the screen under it
-# is hidden from the accessibility tree, so the tabs can't be seen then.
-- extendedWaitUntil:
-    visible:
-      id: "tab-index|wood-haul-close"
-    timeout: 30000
-- waitForAnimationToEnd
+        id: "tab-index|wood-haul-close|goal-reached"
+    commands:
+      - evalScript: ${output.openAppWarm = true}
 
-# Every open shows the Wood popup once 500+ steps synced since it last showed
-# (e.g. left over from an earlier run): close it so it can't cover the tabs.
-# It appears once the app has synced, which can be a moment after the tabs.
-# A caller can pass env KEEP_HAUL: "true" to check the popup itself. (No default
-# in this file's env block: that would override the caller's value.)
 - runFlow:
     when:
-      true: ${typeof KEEP_HAUL === "undefined" || KEEP_HAUL != "true"}
+      true: ${!output.openAppWarm || (typeof COLD !== "undefined" && COLD == "true")}
     commands:
+      - stopApp
+      # Right after a force-stop, Android sometimes drops the "open project" link:
+      # you land on the phone's home screen or Expo Go's own home screen instead.
+      # So send the link and wait for the app, retrying a couple of times.
+      - retry:
+          maxRetries: 3
+          commands:
+            # Quoted: the ternary's " : " would otherwise read as a YAML key.
+            - openLink: '${typeof METRO_URL === "undefined" ? "exp://localhost:8082" : METRO_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1'
+            # The app's greeting, the first onboarding slide (fresh install), the
+            # Wood popup (it hides the greeting from the accessibility tree), or
+            # Expo Go's developer menu covering any of them.
+            # (Not the project name: Expo Go's home screen lists it too.)
+            - extendedWaitUntil:
+                visible: "Let.s do this!?|SKIP|Your walk paid off!|Toggle performance monitor"
+                timeout: 60000
+
+      # Expo Go opens its developer menu on first launch; close it if it's there.
+      - runFlow:
+          when:
+            visible: "Toggle performance monitor"
+          commands:
+            - back
+      # A fresh install (wiped Expo Go data) starts with onboarding.
+      - runFlow:
+          when:
+            visible:
+              id: onboarding-skip
+          file: finish-onboarding.yaml
+      # The app's tabs, or the Wood / goal popup: while a Modal is up, the screen
+      # under it is hidden from the accessibility tree, so the tabs can't be seen then.
+      - extendedWaitUntil:
+          visible:
+            id: "tab-index|wood-haul-close|goal-reached"
+          timeout: 30000
+      - waitForAnimationToEnd:
+          timeout: 3000
+      # Every launch shows the Wood popup once 500+ steps synced since it last
+      # showed (e.g. left over from an earlier run). It appears once the app has
+      # synced, which can be a moment after the tabs: wait for it briefly. An app
+      # that stayed open can't get a new one (it comes from connect() on launch
+      # or return to the foreground), so the warm path skips this wait.
       - extendedWaitUntil:
           visible:
             id: wood-haul-close
           timeout: 4000
           optional: true
+
+# Close the Wood popup so it can't cover the tabs. A caller can pass env
+# KEEP_HAUL: "true" to check the popup itself. (No default in this file's env
+# block: that would override the caller's value.)
+- runFlow:
+    when:
+      true: ${typeof KEEP_HAUL === "undefined" || KEEP_HAUL != "true"}
+    commands:
       - runFlow:
           when:
             visible:
@@ -66,14 +84,16 @@ appId: host.exp.exponent
           commands:
             - tapOn:
                 id: wood-haul-close
-            - waitForAnimationToEnd
-      # "Daily goal reached!" waits for the Wood popup, so it can come up right
-      # after it (e.g. a run that stopped before closing it).
-      - extendedWaitUntil:
-          visible:
-            id: goal-reached
-          timeout: 2000
-          optional: true
+            - waitForAnimationToEnd:
+                timeout: 3000
+            # "Daily goal reached!" waits for the Wood popup, so it can come up
+            # right after it.
+            - extendedWaitUntil:
+                visible:
+                  id: goal-reached
+                timeout: 2000
+                optional: true
+      # Also closes one left open by a run that stopped before closing it.
       - runFlow: close-goal-reached.yaml
       - extendedWaitUntil:
           visible:
