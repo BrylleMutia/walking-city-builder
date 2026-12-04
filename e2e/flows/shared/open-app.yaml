@@ -1,10 +1,10 @@
 # Cold-starts Expo Go and loads this project from Metro on the host machine.
 # start-app.ps1 maps the host's Metro port into the emulator with adb reverse,
 # so the emulator reaches it as localhost.
+# run.ps1 passes the real URL with -e METRO_URL; without one it falls back to
+# exp://localhost:8082, the tests' own Metro. (No default in an env block here:
+# a flow's own env overrides -e, so run.ps1's value would never apply.)
 appId: host.exp.exponent
-env:
-  # run.ps1 passes the real URL; 8082 is the tests' own Metro.
-  METRO_URL: exp://localhost:8082
 ---
 - stopApp
 
@@ -14,7 +14,8 @@ env:
 - retry:
     maxRetries: 3
     commands:
-      - openLink: ${METRO_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      # Quoted: the ternary's " : " would otherwise read as a YAML key.
+      - openLink: '${typeof METRO_URL === "undefined" ? "exp://localhost:8082" : METRO_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1'
       # The app's greeting, the first onboarding slide (fresh install), the
       # Wood popup (it hides the greeting from the accessibility tree), or
       # Expo Go's developer menu covering any of them.
