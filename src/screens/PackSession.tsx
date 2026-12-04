@@ -45,7 +45,7 @@ import { sound } from '../lib/sound';
 import { rarityFlags, type PackCard } from '../logic/openPack';
 import { REVEAL_FX, teaseFor, trembleAt } from '../logic/revealFx';
 import type { PackNews } from '../state/gameLogic';
-import { fadeIn, popIn } from '../theme/motion';
+import { entrance, fadeIn, popIn } from '../theme/motion';
 import { cardShadow, colors, fonts } from '../theme/tokens';
 
 interface Props {
@@ -558,7 +558,7 @@ export const PackSession = memo(function PackSession({
           <>
             <Animated.Text
               key={topIndex}
-              entering={REVEAL_FX[current.rarity].pop && !reduceMotion ? LABEL_POP : LABEL_FADE}
+              entering={entrance(REVEAL_FX[current.rarity].pop && !reduceMotion ? LABEL_POP : LABEL_FADE)}
               style={[styles.rarity, { color: RARITY_COLOR[current.rarity].dark }]}
             >
               {RARITY_LABEL[current.rarity].toUpperCase()}
@@ -574,7 +574,7 @@ export const PackSession = memo(function PackSession({
           // Fades in as the last card lands, so the buttons don't compete with the deal.
           <Animated.View
             style={styles.actions}
-            entering={FadeIn.delay(reduceMotion ? 0 : DEAL_DELAY_MS + dealMs - 120).duration(200)}
+            entering={entrance(FadeIn.delay(reduceMotion ? 0 : DEAL_DELAY_MS + dealMs - 120).duration(200))}
           >
             {news && (
               <View style={styles.progress} testID="pack-set-progress">
