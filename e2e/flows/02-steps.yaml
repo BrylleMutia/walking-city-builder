@@ -12,10 +12,14 @@ appId: host.exp.exponent
     id: steps-today
     text: "500"
 # Wood is rolled by the server (10% per step) once the steps sync: 300 to start
-# plus ~50 for 500 steps (2 to 98 is practically certain).
+# plus ~50 for 500 steps (2 to 98 is practically certain). Wait for the balance
+# to move off 300, not just to match 3xx: 300 itself would pass before the sync,
+# and the steps would then sync inside 03's purchase, whose connect() opens the
+# Wood popup over the pack (#70). The balance and the popup's haul change
+# together, so 301-399 means the haul is settled too.
 - extendedWaitUntil:
     visible:
       id: wood-balance
-      text: "3[0-9][0-9]"
-    timeout: 10000
+      text: "3(0[1-9]|[1-9][0-9])"
+    timeout: 20000
 - takeScreenshot: 02-after-walk
