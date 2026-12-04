@@ -11,7 +11,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { LAYOUT } from "../../theme/motion";
+import { LAYOUT, entrance } from "../../theme/motion";
 import { colors, fonts } from "../../theme/tokens";
 import { digitColumns } from "./counterDigits";
 
@@ -127,7 +127,7 @@ export const AnimatedCounter = memo(function AnimatedCounter({
           c.kind === "digit" ? (
             <Animated.View
               key={c.key}
-              entering={FadeIn.duration(220)}
+              entering={entrance(FadeIn.duration(220))}
               exiting={FadeOut.duration(160)}
               layout={LAYOUT}
             >
@@ -142,7 +142,7 @@ export const AnimatedCounter = memo(function AnimatedCounter({
           ) : (
             <Animated.View
               key={c.key}
-              entering={FadeIn.duration(220)}
+              entering={entrance(FadeIn.duration(220))}
               exiting={FadeOut.duration(160)}
               layout={LAYOUT}
             >
