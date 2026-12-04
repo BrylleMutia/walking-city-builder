@@ -9,6 +9,10 @@ import {
   collectionStats,
   dayAtX,
   dateOfKey,
+  dateOfMonth,
+  monthBars,
+  monthsSummary,
+  pullBars,
   levelOf,
   levelProgress,
   walkingStats,
@@ -215,5 +219,48 @@ describe('steps chart', () => {
     ).toBe('Last 3 days: 52,300 steps, goal met on 2 days');
     const week = Array.from({ length: 7 }, (_, i) => ({ steps: i === 0 ? 6_000 : 0, goal: 5_000 }));
     expect(chartSummary(week)).toBe('Last 7 days: 6,000 steps, goal met on 1 day');
+  });
+});
+
+describe('all time (#64)', () => {
+  const months = [
+    { month: '2026-10', steps: 30000 },
+    { month: '2026-11', steps: 60000 },
+    { month: '2026-12', steps: 15000 },
+  ];
+
+  it('scales month bars to the best month and marks the current one', () => {
+    expect(monthBars(months)).toEqual([
+      { month: '2026-10', steps: 30000, height: 0.5, current: false },
+      { month: '2026-11', steps: 60000, height: 1, current: false },
+      { month: '2026-12', steps: 15000, height: 0.25, current: true },
+    ]);
+  });
+
+  it('gives flat bars before the first step, and nothing for no months', () => {
+    expect(monthBars([{ month: '2026-12', steps: 0 }])).toEqual([{ month: '2026-12', steps: 0, height: 0, current: true }]);
+    expect(monthBars([])).toEqual([]);
+  });
+
+  it('reads a month as its first local day', () => {
+    expect(dateOfMonth('2026-03')).toEqual(new Date(2026, 2, 1));
+    expect(dateOfMonth('2025-12').getMonth()).toBe(11);
+  });
+
+  it('summarises the months for screen readers', () => {
+    const nov = new Date(2026, 10, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    expect(monthsSummary(months)).toBe(`Last 3 months: 105,000 steps, most in ${nov}`);
+    // A tie goes to the earlier month.
+    const oct = new Date(2026, 9, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    expect(monthsSummary([{ month: '2026-10', steps: 5 }, { month: '2026-11', steps: 5 }])).toContain(oct);
+    expect(monthsSummary([{ month: '2026-12', steps: 0 }])).toBe('Last 1 month: 0 steps');
+  });
+
+  it('lines up pulls per rarity, scaled to the most-pulled one', () => {
+    const { bars, total } = pullBars({ common: 20, uncommon: 10, rare: 5, epic: 0, legendary: 1 });
+    expect(total).toBe(36);
+    expect(bars.map((b) => b.rarity)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary']);
+    expect(bars.map((b) => b.share)).toEqual([1, 0.5, 0.25, 0, 0.05]);
+    expect(pullBars({ common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 }).bars.every((b) => b.share === 0)).toBe(true);
   });
 });
