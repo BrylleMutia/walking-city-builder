@@ -1,22 +1,27 @@
-# Makes sure Metro is serving the project and Expo Go is on the emulator.
-# Flows open the project themselves (exp://10.0.2.2:8081), so this only prepares.
+# Makes sure this checkout's Metro is running and Expo Go is on the emulator.
+# Flows open the project themselves (exp://localhost:<port>), so this only prepares.
+#   -Port <n>   the Metro port (run.ps1 passes the one it resolved); default: Resolve-MetroPort
+param([int]$Port = 0)
 . "$PSScriptRoot\common.ps1"
 
 $serial = Get-EmulatorSerial
 if (-not $serial) { throw 'No emulator running. Run scripts/e2e/emulator.ps1 first.' }
 
-if (-not (Test-Metro)) {
-  Write-Host "Starting Metro on port $MetroPort (in its own window)..."
+$MetroPort = if ($Port) { $Port } else { Resolve-MetroPort }
+if (-not (Test-Metro $MetroPort)) {
+  $other = Get-MetroRoot $MetroPort
+  if ($other) { throw "Port $MetroPort serves another checkout ($other). Unset E2E_METRO_PORT or pick a free port." }
+  Write-Host "Starting Metro for $ProjectRoot on port $MetroPort (in its own window)..."
   Start-Process -FilePath 'cmd.exe' `
     -ArgumentList '/c', "npx expo start --go --port $MetroPort" `
     -WorkingDirectory $ProjectRoot -WindowStyle Minimized | Out-Null
   $deadline = (Get-Date).AddMinutes(2)
-  while (-not (Test-Metro)) {
+  while (-not (Test-Metro $MetroPort)) {
     if ((Get-Date) -gt $deadline) { throw 'Metro did not start within 2 minutes.' }
     Start-Sleep -Seconds 2
   }
 }
-Write-Host "Metro is running on port $MetroPort."
+Write-Host "Metro for this checkout is running on port $MetroPort."
 
 # Make the host's Metro port appear as localhost:<port> inside the emulator.
 # Expo Go fails to download the bundle via the 10.0.2.2 host alias on this
