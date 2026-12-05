@@ -1,9 +1,18 @@
 appId: host.exp.exponent
+tags:
+  - smoke
+  - home
+  - city
+  - shop
+  - account
 ---
+# Every tab renders, whatever the player has: nothing here needs a fresh player.
+- runFlow: shared/ensure-open.yaml
 - tapOn:
     id: tab-index
     waitToSettleTimeoutMs: 1500
-- assertVisible: "Walker"
+- assertVisible:
+    id: home-name
 - assertVisible: "This week"
 - takeScreenshot: 01-home
 
@@ -11,8 +20,8 @@ appId: host.exp.exponent
     id: tab-city
     waitToSettleTimeoutMs: 1500
 - assertVisible: "My city"
-- assertVisible: "An empty lawn, for now"
-- takeScreenshot: 01-city-empty
+- assertVisible: "[0-9]+ of 256 lots built"
+- takeScreenshot: 01-city
 
 - tapOn:
     id: tab-shop

@@ -1,5 +1,8 @@
 appId: host.exp.exponent
+tags:
+  - smoke
+  - home
 ---
-- runFlow: shared/open-app.yaml
-- runFlow: shared/reset.yaml
+- runFlow: shared/ensure-open.yaml
+- runFlow: shared/fresh-player.yaml
 - takeScreenshot: 00-home-fresh

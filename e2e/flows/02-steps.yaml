@@ -1,8 +1,35 @@
 appId: host.exp.exponent
+tags:
+  - smoke
+  - home
 ---
+# Checks exact numbers, so it needs a fresh player: 0 steps today and 300 Wood.
+# The suite has one already (00-reset, and nothing before this walks or spends);
+# run alone after other flows, it resets first.
+- runFlow: shared/ensure-open.yaml
 - tapOn:
     id: tab-index
     waitToSettleTimeoutMs: 1500
+# (Only `visible` conditions: a `notVisible` one that turns out false first
+# waits ~7 s for the element to leave.)
+- evalScript: ${output.fresh = false}
+- runFlow:
+    when:
+      visible:
+        id: steps-today
+        text: "0"
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: wood-balance
+              text: "300"
+          commands:
+            - evalScript: ${output.fresh = true}
+- runFlow:
+    when:
+      true: ${!output.fresh}
+    file: shared/fresh-player.yaml
 - assertVisible:
     id: steps-today
     text: "0"

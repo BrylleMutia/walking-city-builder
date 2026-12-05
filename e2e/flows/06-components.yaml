@@ -1,8 +1,10 @@
 # UI component gallery (Profile -> Testing -> UI components): counter,
 # toasts, notification bell, delete button and password input.
 appId: host.exp.exponent
+tags:
+  - components
 ---
-- runFlow: shared/open-app.yaml
+- runFlow: shared/ensure-open.yaml
 - tapOn:
     id: tab-profile
     waitToSettleTimeoutMs: 1500

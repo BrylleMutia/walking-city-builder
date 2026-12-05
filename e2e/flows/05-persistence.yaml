@@ -1,19 +1,76 @@
 appId: host.exp.exponent
+tags:
+  - persistence
+  - home
+  - city
 ---
-# Kill Expo Go and reload: steps, wallet and city must come back from storage.
+# Kill Expo Go and reload: steps, wallet and city must come back as they were,
+# and the Wood popup reports the walk. Everything is compared with what the
+# screens showed before the restart, so it runs on any player.
+- runFlow: shared/ensure-open.yaml
+# Something built, so there is a city to bring back.
+- runFlow: shared/ensure-built.yaml
+
+# Walk 500 steps: the popup shows on the next launch once 500+ steps were
+# credited since it last showed (in the suite, 02's 500 count too). Wait for
+# them to sync first, so the balance read below is the server's final one.
+- tapOn:
+    id: tab-index
+    waitToSettleTimeoutMs: 1500
+- copyTextFrom:
+    id: wood-balance
+- evalScript: ${output.woodBeforeWalk = maestro.copiedText}
+- tapOn:
+    id: walk-500
+    retryTapIfNoChange: false
+# The walk may pass today's goal: its popup would hide Home.
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: shared/close-goal-reached.yaml
+# 500 steps roll at least 1 Wood (all 500 missing the 10% is ~1e-23). Read the
+# balance every second until it moves, for up to 20 s.
+- evalScript: ${output.wood = output.woodBeforeWalk}
+- repeat:
+    while:
+      true: ${output.wood == output.woodBeforeWalk}
+    times: 20
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: never-shown-just-wait
+          timeout: 1000
+          optional: true
+      - copyTextFrom:
+          id: wood-balance
+      - evalScript: ${output.wood = maestro.copiedText}
+- assertTrue:
+    condition: ${output.wood != output.woodBeforeWalk}
+    label: The walk synced and rolled Wood
+- copyTextFrom:
+    id: steps-today
+- evalScript: ${output.steps = maestro.copiedText}
+- tapOn:
+    id: tab-city
+    waitToSettleTimeoutMs: 1500
+- copyTextFrom: "[0-9]+ of 256 lots built"
+- evalScript: ${output.lots = maestro.copiedText}
+# An empty copy would make the checks after the restart match anything.
+- assertTrue:
+    condition: ${/^[0-9,]+$/.test(output.steps) && /^[0-9,]+$/.test(output.wood) && /^[1-9][0-9]* of 256/.test(output.lots)}
+    label: Steps, Wood and lots were read before the restart
+
 - runFlow:
-    file: shared/open-app.yaml
+    file: shared/ensure-open.yaml
     env:
       KEEP_HAUL: "true"
       # A real restart: this flow checks what survives it.
       COLD: "true"
-# 02 walked 500 steps since the last popup, so this open shows what they found.
 - extendedWaitUntil:
     visible:
       id: wood-haul-close
     timeout: 15000
 - assertVisible: "Your walk paid off!"
-- assertVisible: ".*walked 500 steps.*"
+- assertVisible: ".*walked [0-9,]+ steps.*"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 05-wood-haul
@@ -21,18 +78,16 @@ appId: host.exp.exponent
     id: wood-haul-close
 - assertNotVisible:
     id: wood-haul-close
+# The walk may have passed today's goal: its popup comes right after.
+- runFlow: shared/close-goal-reached.yaml
 - assertVisible:
     id: steps-today
-    text: "500"
-- tapOn:
-    id: tab-shop
-    waitToSettleTimeoutMs: 1500
-# 300 + ~50 Wood from 02, minus a 300-Wood pack in 03.
+    text: ${output.steps}
 - assertVisible:
     id: wood-balance
-    text: "[0-9][0-9]?"
+    text: ${output.wood}
 - tapOn:
     id: tab-city
     waitToSettleTimeoutMs: 1500
-- assertVisible: "[1-6] of 256 lots built"
+- assertVisible: ${output.lots}
 - takeScreenshot: 05-after-restart

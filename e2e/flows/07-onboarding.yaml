@@ -2,9 +2,12 @@
 # step counting (unavailable on the emulator, so a test walk), goal, and the
 # save-progress step (Apple/Google still coming soon).
 appId: host.exp.exponent
+tags:
+  - onboarding
+  - account
 ---
 - runFlow:
-    file: shared/open-app.yaml
+    file: shared/ensure-open.yaml
     env:
       # A real restart, so the replay starts from a freshly loaded app.
       COLD: "true"
