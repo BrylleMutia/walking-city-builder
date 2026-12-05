@@ -1,0 +1,60 @@
+# Opens the set page of ${SET} (env SET, a set id) from the Shop's Booster packs
+# row. The Shop tab keeps its scroll positions, and earlier flows leave the row
+# scrolled sideways, so it starts from the top of the page and the row's start.
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-shop
+    waitToSettleTimeoutMs: 1500
+- scrollUntilVisible:
+    element: "Pack shop"
+    direction: UP
+# The row's cards sit at ~46-70% of the height. Two swipes right bring it back
+# to its start from anywhere (more do nothing).
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: 20%, 57%
+          end: 85%, 57%
+          duration: 400
+          waitToSettleTimeoutMs: 1500
+# Then swipe left until the set's card shows. A later card only peeks in at the
+# right edge when the loop stops, so one more swipe brings it fully into view;
+# the first card (Cozy Downtown) is already there. (`visible` checks set a flag:
+# a `notVisible` condition that turns out false first waits ~7 s.)
+- evalScript: ${output.setShown = false}
+- runFlow:
+    when:
+      visible:
+        id: set-card-${SET}
+    commands:
+      - evalScript: ${output.setShown = true}
+- repeat:
+    while:
+      true: ${!output.setShown}
+    times: 3
+    commands:
+      - swipe:
+          start: 85%, 57%
+          end: 20%, 57%
+          duration: 400
+          waitToSettleTimeoutMs: 1500
+      - runFlow:
+          when:
+            visible:
+              id: set-card-${SET}
+          commands:
+            - evalScript: ${output.setShown = true}
+- runFlow:
+    when:
+      true: ${SET != "cozy-downtown"}
+    commands:
+      - swipe:
+          start: 85%, 57%
+          end: 20%, 57%
+          duration: 400
+          waitToSettleTimeoutMs: 1500
+- tapOn:
+    id: set-card-${SET}
+- assertVisible: "About this set"

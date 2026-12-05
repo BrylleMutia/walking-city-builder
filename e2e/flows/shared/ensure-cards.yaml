@@ -1,0 +1,38 @@
+# Makes sure the City inventory has a card left to build with (an enabled
+# inventory tile; a tile whose copies are all built is disabled). When there is
+# none, buys a Cozy Downtown pack (300 Wood, topped up first if needed) and
+# closes it while sealed: the cards are already in the collection then.
+# Ends on the City tab.
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-city
+    waitToSettleTimeoutMs: 1500
+# (A `visible` check sets a flag: a `notVisible` condition that turns out false
+# first waits ~7 s for the element to leave.)
+- evalScript: ${output.hasCard = false}
+- runFlow:
+    when:
+      visible:
+        id: "inventory-.*"
+        enabled: true
+    commands:
+      - evalScript: ${output.hasCard = true}
+- runFlow:
+    when:
+      true: ${!output.hasCard}
+    commands:
+      - runFlow:
+          file: ensure-wood.yaml
+          env:
+            MIN: "300"
+      - runFlow:
+          file: buy-and-close-pack.yaml
+          env:
+            SET: cozy-downtown
+      - tapOn:
+          id: tab-city
+          waitToSettleTimeoutMs: 1500
+      - assertVisible:
+          id: "inventory-.*"
+          enabled: true

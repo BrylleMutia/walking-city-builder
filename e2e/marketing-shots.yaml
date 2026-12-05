@@ -7,7 +7,7 @@
 # Buying a pack spends 1,000 Steps, so the account needs at least that much.
 appId: host.exp.exponent
 ---
-- runFlow: flows/shared/open-app.yaml
+- runFlow: flows/shared/ensure-open.yaml
 
 - tapOn:
     id: tab-index

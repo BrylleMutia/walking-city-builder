@@ -1,0 +1,49 @@
+# Makes sure the active city has something built. When it shows "0 of 256 lots
+# built", builds the first card left in the inventory (bought first if needed) on
+# the map centre, lot 7,7: where 04-city-place builds and 08-city-top-view looks.
+# Ends on the City tab with no card picked.
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-city
+    waitToSettleTimeoutMs: 1500
+- runFlow:
+    when:
+      visible: "0 of 256 lots built"
+    commands:
+      - runFlow: ensure-cards.yaml
+      # The camera keeps its zoom and pan: centre it on the lawn again.
+      - tapOn:
+          id: city-recenter
+      - waitForAnimationToEnd:
+          timeout: 3000
+      # A card may already be picked ("Go to my city" arrives with one); tapping
+      # it again would put it down.
+      - evalScript: ${output.picked = false}
+      - runFlow:
+          when:
+            visible: "Tap (an empty square|the lawn) to build.*"
+          commands:
+            - evalScript: ${output.picked = true}
+      - runFlow:
+          when:
+            true: ${!output.picked}
+          commands:
+            - tapOn:
+                id: "inventory-.*"
+                enabled: true
+                index: 0
+                retryTapIfNoChange: false
+      - assertVisible: "Tap (an empty square|the lawn) to build.*"
+      - tapOn:
+          id: city-map
+          retryTapIfNoChange: false
+      # A building covers 1 to 6 lots, depending on what the pack gave.
+      - assertVisible: "[1-6] of 256 lots built"
+# Put a picked card down (its "N left to place" chip): a card still in hand (a
+# path card keeps its other tiles) changes what the next taps and the top view do.
+- runFlow:
+    when:
+      visible: ".* left to place"
+    commands:
+      - tapOn: ".* left to place"

@@ -1,0 +1,60 @@
+# Takes everything off the first city (back to the inventory, no refund) when it
+# has lots built, so a flow can start from an empty lawn. Assumes the first city
+# is the active one, as every flow leaves it. Ends on the City tab.
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-city
+    waitToSettleTimeoutMs: 1500
+# (A `visible` check sets a flag: a `notVisible` condition that turns out false
+# first waits ~7 s for the element to leave.)
+- evalScript: ${output.cityEmpty = false}
+- runFlow:
+    when:
+      visible: "0 of 256 lots built"
+    commands:
+      - evalScript: ${output.cityEmpty = true}
+- runFlow:
+    when:
+      true: ${!output.cityEmpty}
+    commands:
+      - tapOn:
+          id: city-switcher
+      - extendedWaitUntil:
+          visible: "Your cities"
+          timeout: 5000
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          id: city-clear-0
+      - extendedWaitUntil:
+          visible:
+            id: clear-city-modal
+          timeout: 5000
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          id: clear-city-confirm
+          retryTapIfNoChange: false
+      - extendedWaitUntil:
+          notVisible:
+            id: clear-city-modal
+          timeout: 10000
+      # The "fresh lawn" toast lies under the sheet, level with the close
+      # button, and takes taps meant for it: each one fans the toast out, which
+      # pauses its auto-close. Let it close (4 s) before tapping.
+      - extendedWaitUntil:
+          visible:
+            id: never-shown-just-wait
+          timeout: 5000
+          optional: true
+      # The City screen stays in the hierarchy behind the sheet (and the row
+      # shows the same "lots built"), so only the close button going away
+      # proves the sheet closed.
+      - tapOn:
+          id: cities-close
+      - extendedWaitUntil:
+          notVisible:
+            id: cities-close
+          timeout: 10000
+      - assertVisible: "0 of 256 lots built"

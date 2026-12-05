@@ -3,31 +3,8 @@
 # 03-buy-and-open covers the opening itself. Ends on the Shop. Needs enough Wood.
 appId: host.exp.exponent
 ---
-- tapOn:
-    id: tab-shop
-    waitToSettleTimeoutMs: 1500
-# The Booster packs row scrolls sideways (its cards sit at ~46-70% of the
-# height): swipe it left until the set's card shows.
-- repeat:
-    while:
-      notVisible:
-        id: set-card-${SET}
-    times: 3
-    commands:
-      - swipe:
-          start: 85%, 57%
-          end: 20%, 57%
-          duration: 400
-          waitToSettleTimeoutMs: 1500
-- swipe:
-    start: 85%, 57%
-    end: 20%, 57%
-    duration: 400
-    waitToSettleTimeoutMs: 1500
-- tapOn:
-    id: set-card-${SET}
-- assertVisible: "About this set"
-- takeScreenshot: 09-${SET}-detail
+- runFlow: open-set.yaml
+- takeScreenshot: ${SET}-detail
 - tapOn:
     id: buy-pack
     retryTapIfNoChange: false
@@ -36,7 +13,7 @@ appId: host.exp.exponent
 - extendedWaitUntil:
     visible: ".*along the top edge.*"
     timeout: 10000
-- takeScreenshot: 09-${SET}-sealed
+- takeScreenshot: ${SET}-sealed
 - tapOn:
     id: close-pack
     retryTapIfNoChange: false
