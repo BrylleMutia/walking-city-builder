@@ -4,7 +4,12 @@
 # Gesture Handler pan (real drags and `adb shell input swipe` do). Check it by
 # hand, as e2e/README.md describes: a long pull refreshes, a short one doesn't.
 appId: host.exp.exponent
+tags:
+  - home
+  - shop
+  - motion
 ---
+- runFlow: shared/ensure-open.yaml
 # Home: scroll down and back up.
 - tapOn:
     id: tab-index
@@ -25,8 +30,39 @@ appId: host.exp.exponent
 - assertVisible: "Pack shop"
 - scrollUntilVisible:
     element:
-      id: set-card-cozy-downtown
+      id: featured-carousel
+    direction: UP
+- scrollUntilVisible:
+    element:
+      id: "set-card-.*"
     direction: DOWN
+# Earlier flows (pack purchases) can leave the row scrolled sideways: back to
+# its start first. (`visible` checks set a flag: a `notVisible` condition that
+# turns out false first waits ~7 s.)
+- evalScript: ${output.rowStart = false}
+- runFlow:
+    when:
+      visible:
+        id: set-card-cozy-downtown
+    commands:
+      - evalScript: ${output.rowStart = true}
+- repeat:
+    while:
+      true: ${!output.rowStart}
+    times: 3
+    commands:
+      - swipe:
+          from:
+            id: "set-card-.*"
+          direction: RIGHT
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - runFlow:
+          when:
+            visible:
+              id: set-card-cozy-downtown
+          commands:
+            - evalScript: ${output.rowStart = true}
 - swipe:
     from:
       id: set-card-cozy-downtown
@@ -51,6 +87,11 @@ appId: host.exp.exponent
 - tapOn:
     id: tab-profile
     waitToSettleTimeoutMs: 1500
+# The tab keeps its scroll position (a reset leaves it at the bottom): start
+# from the top.
+- scrollUntilVisible:
+    element: "Lifetime steps"
+    direction: UP
 - scrollUntilVisible:
     element: "Settings"
     direction: DOWN

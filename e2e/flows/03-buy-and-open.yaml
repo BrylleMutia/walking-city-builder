@@ -1,11 +1,23 @@
 appId: host.exp.exponent
+tags:
+  - smoke
+  - pack
+  - shop
+  - motion
 ---
-- tapOn:
-    id: tab-shop
-    waitToSettleTimeoutMs: 1500
-- tapOn:
-    id: set-card-cozy-downtown
-- assertVisible: "About this set"
+# A Cozy Downtown pack costs 300 Wood. In the suite the player has 300 + what
+# 02 walked; alone, it tops up when needed. The balance before buying decides
+# whether the summary offers "Open another" (checked at the end).
+- runFlow: shared/ensure-open.yaml
+- runFlow:
+    file: shared/ensure-wood.yaml
+    env:
+      MIN: "300"
+- evalScript: ${output.woodBeforePack = output.wood}
+- runFlow:
+    file: shared/open-set.yaml
+    env:
+      SET: cozy-downtown
 - takeScreenshot: 03-set-detail
 - tapOn:
     id: buy-pack
@@ -104,10 +116,20 @@ appId: host.exp.exponent
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 03-summary
-# 300 starting Wood buys exactly one Cozy Downtown pack, so ~50 is left:
-# "Open another" is only offered while the player can afford one more.
-- assertNotVisible:
-    id: open-another
+# "Open another" is offered only while the player can afford one more pack.
+# In the suite (300 + ~50 Wood) it isn't.
+- runFlow:
+    when:
+      true: ${output.woodBeforePack - 300 >= 300}
+    commands:
+      - assertVisible:
+          id: open-another
+- runFlow:
+    when:
+      true: ${output.woodBeforePack - 300 < 300}
+    commands:
+      - assertNotVisible:
+          id: open-another
 - tapOn:
     id: pack-done
     retryTapIfNoChange: false

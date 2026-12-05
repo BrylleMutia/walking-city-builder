@@ -12,7 +12,7 @@ Scripted flows drive the real app on the Android Studio emulator: tapping tabs, 
 
 ```bash
 npm run e2e                                  # whole suite (see "How long it takes")
-npm run e2e -- -Flow 01-tabs.yaml            # one flow
+npm run e2e -- -Flow 01-tabs.yaml            # one flow (any flow runs alone)
 npm run e2e -- -Headless                     # no emulator window
 npm run e2e -- -FullMotion                   # keep the emulator's animations on
 npm run e2e -- -Avd loro-verification-api35  # another emulator
@@ -20,59 +20,92 @@ npm run e2e:emulator                         # just boot the emulator
 npm run e2e:shot -- -Name home               # screenshot of whatever is on screen
 ```
 
-`npm run e2e` boots the emulator if needed and starts its own Metro server on port 8082 (local, never tunnel) if it isn't already running, so it doesn't clash with the 8081 server you use for your phone. It then runs the flows and writes everything to `e2e-artifacts/<timestamp>/`. The exit code is non-zero when any flow fails.
+`npm run e2e` boots the emulator if needed and starts its own Metro server (local, never tunnel) if it isn't already running, so it doesn't clash with the 8081 server you use for your phone. It then runs the flows and writes everything to `e2e-artifacts/<timestamp>/`. The exit code is non-zero when any flow fails.
 
-**Don't touch the emulator while a run is in progress.** The flows tap exact screen positions, and a stray tap breaks them.
+**Don't touch the emulator while a run is in progress.** The flows tap exact screen positions, and a stray tap breaks them. For the same reason `run.ps1` refuses to start while another Maestro run (from any checkout) is using the emulator.
+
+### One emulator, several checkouts
+
+Every git worktree shares the one emulator, and each needs Metro serving its own code. A Metro counts as this checkout's only when its `/status` reply names this project root (`X-React-Native-Project-Root`). `run.ps1` uses port 8082 when it's free or already this checkout's; otherwise it takes the first port in 8083–8099 that is, or starts Metro on the first free one. Set `E2E_METRO_PORT` to choose a port yourself. Metro started this way keeps running in its own minimized window; close it when you're done with the worktree.
+
+After each run `run.ps1` notes Expo Go's pid, the motion mode, the Metro URL and the checkout in `%TEMP%\stridewood-e2e-app.txt`. When any of them differs on the next run (another worktree ran its flows in between, or the app was restarted by hand), it restarts Expo Go on this checkout's bundle before the flows. `shared/ensure-open.yaml` reuses any app that shows its tabs, so without this a flow could test another worktree's code.
 
 ### Reduced motion (default)
 
 Maestro waits for the screen to stop changing before and after every tap and swipe, and the app's ambient loops (breathing arrows, the carousel, Skia effects) never stop, so each step used to idle until its timeout. `run.ps1` therefore sets the emulator's three animation scales (`animator_duration_scale`, `transition_animation_scale`, `window_animation_scale`) to 0 for the run, which Android reports as reduced motion: most of the app's loops stop (the sealed pack still floats) and Reanimated finishes every spring at once. The old values are put back in a `finally`, and are also saved to `%TEMP%\stridewood-e2e-motion.txt` first, so a run that gets killed is undone by the next one.
 
-The app reads reduced motion once, when its JS starts. `run.ps1` notes Expo Go's pid and the motion mode after each run (`%TEMP%\stridewood-e2e-app.txt`) and restarts the app once before the flows when either differs, so expect ~1 extra minute on the first run after a `-FullMotion` run (and vice versa).
+The app reads reduced motion once, when its JS starts, so `run.ps1` restarts the app once when the motion mode changed (see the stamp above): expect ~1 extra minute on the first run after a `-FullMotion` run (and vice versa).
 
-Reduced motion also shows where the app itself mishandles it: entering animations stay invisible (#76), so `11-notifications` and `04-city-place` fail until that is fixed, and the sealed pack keeps floating (#77).
+Reduced motion also showed where the app itself mishandled it: entering animations stayed invisible (#76, fixed), and the sealed pack keeps floating (#77).
 
 Use **`-FullMotion`** for changes to animation, to see the real thing. With motion on, `03-buy-and-open` fails at a tear or the card flick in most runs: the pack judges a tear by the last move event it handled, and a busy UI thread handles fewer of them (#69, an app bug).
 
 ### How long it takes
 
-Measured 2026-12-04 with reduced motion (#71); the same table is in AGENTS.md §7. Each `npm run e2e` call adds ~20 s of setup, plus ~1 min when it restarts Expo Go to switch the motion mode.
+Measured 2026-12-05 with reduced motion (#72); the same table is in AGENTS.md §7. Each `npm run e2e` call adds ~20 s of setup, plus ~1 min when it restarts Expo Go (motion mode or checkout changed). A flow run alone sets up its own state, so it takes longer than in the suite.
 
-| Run | Time | Before #71 |
-|---|---|---|
-| `00-reset` | 35–55 s (130 s with a cold start) | 100–118 s |
-| `01-tabs` | 38 s | 90 s |
-| `12-pull-to-refresh` | 29 s | 120 s |
-| `02-steps` | 9 s | 41 s |
-| `03-buy-and-open` | 58–63 s | 188 s |
-| `09-all-packs` | 111 s | 377–386 s |
-| `11-notifications` | 60 s with `-FullMotion` (fails with reduced motion until #76) | 35 s |
-| the other flows and the full suite | not measured yet (blocked by #76) | full suite ~25 min |
+| Flow | In the suite | Alone, after a reset | Alone, after another flow | Before #71 (full motion) |
+|---|---|---|---|---|
+| `00-reset` | 40 s | 34–63 s (130 s with a cold start) | — | 100–118 s |
+| `11-notifications` | 50 s | 50–53 s | 70 s (resets first) | 35 s |
+| `01-tabs` | 35 s | 45 s | 36 s | 90 s |
+| `12-pull-to-refresh` | 45 s | 48 s | 50 s | 120 s |
+| `02-steps` | 18 s | 20 s | 83 s (resets first) | 41 s |
+| `03-buy-and-open` | 76 s | 77 s | 107 s | 188 s |
+| `04-city-place` | 38 s | 84 s | 71 s | 39 s |
+| `05-persistence` | 78 s | 129 s | 76 s | 55 s |
+| `08-city-top-view` | 43 s | 95 s | 62 s | 33 s |
+| `09-all-packs` | 141 s | 114 s | 116 s | 377–386 s |
+| `10-cities` | 139 s | 163 s | 141–148 s | 188 s |
+| `13-stats` | 100 s | 124 s | 117–131 s | 48 s |
+| `06-components` | 99 s | 87 s | 101 s | 165 s |
+| `07-onboarding` | 137 s | 127 s | 192 s | 185 s |
+| **full suite** (`npm run e2e`, 14 flows) | **17 min 42 s** (flows 1,039 s) | | | ~25 min |
 
 ## The flows (`e2e/flows/`)
 
-The flows run in the order set in `config.yaml` and build on each other's state.
+**Every flow runs alone** (`-Flow`), from a fresh player or after any other flow. Each starts with `shared/ensure-open.yaml` and sets up the state it needs with sub-flows that do nothing when the state is already there. In `config.yaml`'s order (the full suite) each flow mostly finds what it needs left by the one before, so the setup costs a few seconds there. Flows that check exact numbers either reset only when the state isn't fresh (`02`, `11`) or compare against what they recorded at their start (`03`, `05`, `10`).
 
-| Flow | Checks |
+Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `onboarding`, `account` (the Profile tab: name, settings), `notifications`, `stats`, `components`, `persistence`. `smoke` marks the quick core (`00`–`04`), and `motion` marks flows to also run with `-FullMotion` after an animation change (`03`, `12`). Maestro selects by tag with `--include-tags`.
+
+| Flow | Tags | Sets up | Checks |
+|---|---|---|---|
+| `00-reset` | smoke, home | — | Cold-starts Expo Go if needed, loads the project, resets all data via Profile → Testing |
+| `11-notifications` | notifications, home | Resets when the welcome is already read | Home bell shows unread, the welcome row is unread, tapping it opens the walkthrough and marks it read, "Open the shop" goes to the Shop, and the welcome is still read when the list opens again. Reset leaves news alone, so it checks the welcome row's own label (`…, unread, tap to open`), never the total count |
+| `01-tabs` | smoke, home, city, shop, account | — | All four tabs render |
+| `12-pull-to-refresh` | home, shop, motion | Rewinds the Shop's pack row | Pages wrapped in the pull-to-refresh still scroll: Home down and up, Shop's pack row and carousel swipe sideways, Profile down and up. The long pull itself needs the manual check below. |
+| `02-steps` | smoke, home | Resets unless at 0 steps and 300 Wood | "Walk +500" raises today's steps and the wallet |
+| `03-buy-and-open` | smoke, pack, shop, motion | 300+ Wood | Buy a pack, tear it open, reseal it, tear it again, take the cards out, flick through all 5, summary ("Open another" only when one more pack is affordable) |
+| `04-city-place` | smoke, city | A card left, an empty first city | Place a building, select it, return it to the inventory, place it again, zoom |
+| `05-persistence` | persistence, home, city | Something built; walks 500 | Kill and relaunch: the Wood popup reports the walk, and steps, balance and lots built match what they were before |
+| `08-city-top-view` | city | Something built at lot 7,7 | Top view: move the object three lots right and back, back to 3D |
+| `09-all-packs` | shop, pack | 1,000+ Wood | Shop lists "3 sets"; buys a Neon Harbor and a Blossom Gardens pack and closes each while still sealed ("Your cards are safe"; `shared/buy-and-close-pack.yaml`, `SET` env; 03 covers the opening); each set's Profile collection shows 1–13 of 13 |
+| `10-cities` | city | A card left, 1,000+ Wood | City switcher: deletes a leftover second city, buys "Town 2", builds in it from the shared pool, switches back (first town untouched) and forth, renames it "Harbor Side", clears and deletes it |
+| `13-stats` | stats | Steps today, a card | Profile → "Your stats" card (`open-stats`): the steps chart switches 7D → 30D → 7D (`stats-range-*`, screenshots of both), the page shows the Walking section (lifetime steps, streak, last 30 days, goal days), Collection & town (set progress, packs) and All time, and the back button returns to Profile. The numbers themselves are unit-tested (`logic/stats.test.ts`); tap/drag selection on the chart is checked by hand (`adb shell input swipe` across the bars) |
+| `06-components` | components | — | UI gallery (Profile → Testing): counter, toast stack, bell, delete, password |
+| `07-onboarding` | onboarding, account | A real restart | Replay onboarding (Profile → Testing): swipe 3 slides → Get started → name "Bry" (Home greets Bry) → count steps (unavailable on the emulator → test walk) → pick 10k → Skip for now → goal is 10,000 → rename back to Walker from Profile |
+
+### Sub-flows (`shared/`)
+
+| Sub-flow | Does |
 |---|---|
-| `00-reset` | Cold-starts Expo Go, loads the project, resets all data via Profile → Testing |
-| `11-notifications` | Runs right after the reset (which re-arms the welcome): Home bell shows unread, the welcome row is unread, tapping it opens the walkthrough and marks it read, "Open the shop" goes to the Shop, and the welcome is still read when the list opens again. Reset leaves news alone, so it checks the welcome row's own label (`…, unread, tap to open`), never the total count |
-| `01-tabs` | All four tabs render |
-| `02-steps` | "Walk +500" raises today's steps and the wallet |
-| `03-buy-and-open` | Buy a pack, tear it open, reseal it, tear it again, take the cards out, flick through all 5, summary |
-| `04-city-place` | Place a building, select it, return it to the inventory, place it again, zoom |
-| `05-persistence` | Kill and relaunch: steps, balance and city survive |
-| `06-components` | UI gallery (Profile → Testing): counter, toast stack, bell, delete, password |
-| `07-onboarding` | Replay onboarding (Profile → Testing): swipe 3 slides → Get started → name "Bry" (Home greets Bry) → count steps (unavailable on the emulator → test walk) → pick 10k → Skip for now → goal is 10,000 → rename back to Walker from Profile |
-| `10-cities` | City switcher: deletes a leftover second city, buys "Town 2" (1,000 Wood after a top-up), builds in it from the shared pool, switches back (first town untouched) and forth, renames it "Harbor Side", deletes it |
-| `13-stats` | Profile → "Your stats" card (`open-stats`): the steps chart switches 7D → 30D → 7D (`stats-range-*`, screenshots of both), the page shows the Walking section (lifetime steps, streak, last 30 days, goal days) and Collection & town (set progress, packs), and the back button returns to Profile. The numbers themselves are unit-tested (`logic/stats.test.ts`); tap/drag selection on the chart is checked by hand (`adb shell input swipe` across the bars) |
-| `12-pull-to-refresh` | Pages wrapped in the pull-to-refresh still scroll: Home down and up, Shop's pack row and carousel swipe sideways, Profile down and up. The long pull itself needs the manual check below. |
-| `09-all-packs` | Shop lists "3 sets"; +3×5,000 test steps for Wood (two 500-Wood packs); buys a Neon Harbor and a Blossom Gardens pack and closes each while still sealed ("Your cards are safe"; `shared/buy-and-close-pack.yaml`, `SET` env; 03 covers the opening); each set's Profile collection shows 1–13 of 13 |
-
-`shared/` holds sub-flows for opening the app, finishing onboarding, resetting it, buying + opening one pack of any set and buying one and closing it right away (`runFlow` with `env: { SET: <set id> }`). `open-app` runs `finish-onboarding` by itself when a fresh install (wiped Expo Go data) starts on the intro slides. It reuses an app that already shows its tabs (or the Wood / goal popup over them) instead of cold-starting it, which saves ~45 s; a caller that needs a real restart passes `env: { COLD: "true" }` (`05-persistence`, `07-onboarding`).
+| `ensure-open` | Brings the app up on its tabs and closes the Wood / goal popups. It reuses an app that already shows its tabs (or a popup over them) instead of cold-starting it, which saves ~45 s; `env: { COLD: "true" }` forces a real restart (`05`, `07`), `KEEP_HAUL: "true"` leaves the Wood popup open. Runs `finish-onboarding` when a fresh install (wiped Expo Go data) starts on the intro slides. |
+| `fresh-player` | Profile → Testing → Reset all data (0 steps, 300 Wood, no cards, empty city, unread welcome). ~30 s and wipes everything, so only for flows that check exact fresh numbers, and only when the state isn't fresh. |
+| `ensure-wood` | `env: { MIN: "<n>" }`: taps +5,000 steps as often as needed (~500 Wood each, 400 counted) and waits for the server's balance. Leaves `output.wood`. Steps per day are capped at 60,000 (12 taps), so many runs on one day without a reset can run out. |
+| `ensure-cards` | A card left to build in the City inventory; otherwise buys and closes a Cozy Downtown pack. |
+| `ensure-built` | Something built in the active city; otherwise builds the first card on the map centre (lot 7,7). |
+| `empty-city` | Clears the first city (Cities sheet → Clear) when it has lots built. |
+| `open-set` | `env: { SET: <set id> }`: Shop → that set's page, rewinding the Booster packs row first. |
+| `buy-and-close-pack`, `buy-and-open-pack` | Buy one pack of `SET` and close it sealed, or open it all the way. |
+| `close-goal-reached`, `finish-onboarding` | Close the daily-goal popup if it's up; walk through onboarding with defaults. |
 
 ## Writing flows
 
+- **A flow must pass alone.** Start it with `runFlow: shared/ensure-open.yaml`, then set up what it needs with the `ensure-*` sub-flows (cards before Wood: a pack purchase spends it). Prefer recording a value (`copyTextFrom` + `evalScript: ${output.x = maestro.copiedText}`) and comparing against it over asserting a number only a fresh player has. Reset (`fresh-player`) only when the state isn't fresh, and leave the app as other flows expect it: tabs open, the first city active, nothing half-done.
+- Give every flow area tags (`tags:` above the `---`), and add `smoke` only to quick core flows.
+- Conditions (`runFlow: when:`, `repeat: while:`) check what **is** visible. A `visible` condition answers in ~0.3 s either way, but a `notVisible` one that turns out false first waits ~7 s for the element to leave (Maestro 2.12.1). For "when X is missing", set a flag in a `visible` branch (`evalScript: ${output.found = true}`) and test it with `when: { true: ${!output.found} }`.
+- A `formSheet` (the cities sheet, notification settings) doesn't hide the screen under it from Maestro: a check on something of that screen passes while the sheet is still open. Prove a sheet closed by waiting until one of **its own** elements is gone (`extendedWaitUntil: notVisible: { id: cities-close }`).
+- A toast lies under a sheet, level with its top row, and takes taps meant for the sheet's close button; each tap fans the toast out, which pauses its auto-close. After an action that toasts inside a sheet, wait out the toast (4 s) before tapping close (`10-cities`, `shared/empty-city.yaml`).
 - Target controls by `testID`. On Android it becomes the view id, so `tapOn: { id: buy-pack }`. Add a `testID` to the control first (`Tap`, `PillButton`, `IconButton` and the others accept one).
 - Add `retryTapIfNoChange: false` to any tap that changes game state. Otherwise Maestro may tap again when it thinks nothing happened, and you buy two packs.
 - Give every `waitForAnimationToEnd` a `timeout:` (3000 ms here). Without one it waits ~15 s on any screen that keeps animating. It returns as soon as the screen is still, so a longer timeout costs nothing on calm screens.

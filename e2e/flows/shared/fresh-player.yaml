@@ -1,4 +1,7 @@
-# Profile → Testing → Reset all data, so the run starts as a fresh player.
+# Profile → Testing → Reset all data: a fresh player (0 steps, 300 Wood, no
+# cards, an empty city, an unread welcome). Only for flows that check exact fresh
+# numbers, and only when the state isn't fresh already (02, 11): a reset costs
+# ~30 s and wipes what earlier flows set up. Ends on Home.
 appId: host.exp.exponent
 ---
 - tapOn:

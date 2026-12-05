@@ -2,7 +2,7 @@
 #   emulator -> Metro + Expo Go -> Maestro flows -> screenshots, report and logcat in e2e-artifacts/<run>/
 #
 #   npm run e2e
-#   npm run e2e -- -Flow 03-buy-and-open.yaml     (one flow; it may depend on state from earlier ones)
+#   npm run e2e -- -Flow 03-buy-and-open.yaml     (one flow; every flow sets up the state it needs)
 #   npm run e2e -- -Headless                       (no emulator window)
 #   npm run e2e -- -FullMotion                     (keep the emulator's animations on; for changes to animation)
 param(
@@ -17,8 +17,17 @@ if (-not (Test-Path $Maestro)) {
   throw "Maestro not found. Install it from https://github.com/mobile-dev-inc/maestro/releases (see e2e/README.md)."
 }
 
+# Every checkout's runs share one emulator: two Maestro runs at once tap over
+# each other and both fail. (Maestro runs as java.exe with this main class.)
+$running = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
+  Where-Object { $_.CommandLine -match 'maestro\.cli\.AppKt' })
+if ($running.Count -gt 0) {
+  throw "Another Maestro run is using the emulator (java.exe pid $($running[0].ProcessId)). Wait for it to finish, then run again."
+}
+
 & "$PSScriptRoot\emulator.ps1" -Avd $Avd -Headless:$Headless
-& "$PSScriptRoot\start-app.ps1"
+$MetroPort = Resolve-MetroPort
+& "$PSScriptRoot\start-app.ps1" -Port $MetroPort
 $serial = Get-EmulatorSerial
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -37,9 +46,11 @@ $metroUrl = "exp://localhost:$MetroPort"
 # values go to a file first, so a run that gets killed is undone by the next.
 $scaleNames = 'animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'
 $savedScales = Join-Path $env:TEMP 'stridewood-e2e-motion.txt'
-# Expo Go's pid and the motion mode it started under, written after each run.
+# Expo Go's pid, the motion mode it started under and the bundle it loaded
+# (Metro URL + checkout), written after each run.
 $appState = Join-Path $env:TEMP 'stridewood-e2e-app.txt'
 $mode = if ($FullMotion) { 'full' } else { 'reduced' }
+function Get-AppStamp([string]$AppPid) { return "$AppPid $mode $metroUrl $ProjectRoot" }
 
 function Get-AdbText([string[]]$AdbArgs) {
   return (& $Adb -s $serial shell @AdbArgs | Out-String).Trim()
@@ -75,14 +86,16 @@ try {
   }
 
   # The app reads reduced motion once, when its JS starts (Reanimated's
-  # useReducedMotion), so an Expo Go started under the other mode, or one this
-  # script didn't see, is restarted once before the flows. When Expo Go isn't
+  # useReducedMotion), so an Expo Go started under the other mode is restarted
+  # once before the flows. So is one showing another checkout's bundle (another
+  # worktree's run, on its own Metro port), or one this script didn't see:
+  # ensure-open.yaml reuses any app that shows its tabs. When Expo Go isn't
   # running, the flows open it themselves.
   $appPid = Get-AppPid
   $last = if (Test-Path $appState) { (Get-Content $appState -Raw).Trim() } else { '' }
-  if ($appPid -and $last -ne "$appPid $mode") {
-    Write-Host "Restarting Expo Go so it picks up $mode motion..."
-    & $Maestro --device $serial test (Join-Path $flows 'shared\open-app.yaml') `
+  if ($appPid -and $last -ne (Get-AppStamp $appPid)) {
+    Write-Host "Restarting Expo Go on this checkout's bundle ($metroUrl) with $mode motion..."
+    & $Maestro --device $serial test (Join-Path $flows 'shared\ensure-open.yaml') `
       -e "METRO_URL=$metroUrl" -e 'COLD=true' `
       --test-output-dir (Join-Path $out 'cold-start') `
       --no-ansi
@@ -99,7 +112,7 @@ try {
   $code = $LASTEXITCODE
 } finally {
   $appPid = Get-AppPid
-  if ($appPid) { "$appPid $mode" | Set-Content -Encoding ascii $appState }
+  if ($appPid) { Get-AppStamp $appPid | Set-Content -Encoding utf8 $appState }
   elseif (Test-Path $appState) { Remove-Item $appState }
   Restore-Scales
 }

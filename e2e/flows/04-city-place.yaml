@@ -1,19 +1,32 @@
 appId: host.exp.exponent
+tags:
+  - smoke
+  - city
 ---
-- tapOn:
-    id: tab-city
-    waitToSettleTimeoutMs: 1500
+# Needs a card to build and an empty first city: in the suite 03 just opened a
+# pack and nothing is built yet; alone, it buys a pack and clears the city when
+# needed.
+- runFlow: shared/ensure-open.yaml
+- runFlow: shared/ensure-cards.yaml
+- runFlow: shared/empty-city.yaml
 - assertVisible: "0 of 256 lots built"
 - takeScreenshot: 04-city-inventory
 
 # "Go to my city" (03) arrives with the pack's best building already selected.
-# Otherwise pick the first item in the inventory (pack contents are random).
+# Otherwise pick the first card left in the inventory (pack contents are random).
+- evalScript: ${output.picked = false}
 - runFlow:
     when:
-      notVisible: "Tap (an empty square|the lawn) to build.*"
+      visible: "Tap (an empty square|the lawn) to build.*"
+    commands:
+      - evalScript: ${output.picked = true}
+- runFlow:
+    when:
+      true: ${!output.picked}
     commands:
       - tapOn:
           id: "inventory-.*"
+          enabled: true
           index: 0
           retryTapIfNoChange: false
 # Big buildings add what they need ("needs 3×2") to the hint.
@@ -38,9 +51,10 @@ appId: host.exp.exponent
     retryTapIfNoChange: false
 - assertVisible: "0 of 256 lots built"
 
-# Place it once more so the persistence flow has something to check.
+# Place one once more: 05 and 08 find it there in the suite.
 - tapOn:
     id: "inventory-.*"
+    enabled: true
     index: 0
     retryTapIfNoChange: false
 - tapOn:

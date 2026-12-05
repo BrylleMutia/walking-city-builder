@@ -1,15 +1,24 @@
 appId: host.exp.exponent
+tags:
+  - city
 ---
-# Top-down editing view: move the object flow 04 built (lot 7,7) with the Move
-# button, then back to 3D. Press-and-hold drag isn't reliable in Maestro; it is
-# checked by hand (see e2e/README.md).
+# Top-down editing view: move the object at lot 7,7 with the Move button three
+# lots to the right, move it back, then back to 3D. It needs an object at 7,7:
+# 04 builds one there in the suite, and ensure-built does on an empty city.
+# Moving it back leaves the city as it was, so the flow can run again.
+# Press-and-hold drag isn't reliable in Maestro; it is checked by hand (see
+# e2e/README.md).
 # Points are screen percentages of the top view on the Pixel_10_Pro emulator:
 # lot (7,7) centre ≈ 47%, 47%; three lots to the right ≈ 63%, 47%. The object
 # may cover up to 3×2 lots from (7,7); (10,7) leaves room for all of them.
-- tapOn:
-    id: tab-city
-    waitToSettleTimeoutMs: 1500
+- runFlow: shared/ensure-open.yaml
+- runFlow: shared/ensure-built.yaml
 - assertVisible: "[1-6] of 256 lots built"
+# The top view frames the lawn from where the camera is: centre it first.
+- tapOn:
+    id: city-recenter
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: city-view-toggle
 - waitForAnimationToEnd:
@@ -33,6 +42,20 @@ appId: host.exp.exponent
     id: move-building
 - assertVisible: "[1-6] of 256 lots built"
 - takeScreenshot: 08-moved
+
+# And back to lot 7,7: it is still selected.
+- tapOn:
+    id: move-building
+    retryTapIfNoChange: false
+- assertVisible: "Tap where it should go"
+- tapOn:
+    point: 47%, 47%
+    retryTapIfNoChange: false
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: move-building
+- assertVisible: "[1-6] of 256 lots built"
 
 # Back to the 3D view.
 - tapOn:

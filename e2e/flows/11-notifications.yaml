@@ -1,11 +1,64 @@
 # The bell on Home: a reset player's welcome is unread; opening it shows the
 # walkthrough and marks it read.
-# Runs right after 00-reset (reset re-arms the welcome, 300 Wood, no packs).
+# It needs a fresh player: an unread welcome, and the welcome's next step
+# ("Open the shop") only shows before any walk or purchase. The suite runs this
+# right after 00-reset; run alone on any other player, it resets first.
 # Reset doesn't touch news, so any broadcast the account has also counts as
 # unread: check the welcome row's own label, never the total (#60). Each row's
 # label is "<title>, unread, tap to open" until it's read.
 appId: host.exp.exponent
+tags:
+  - notifications
+  - home
 ---
+- runFlow: shared/ensure-open.yaml
+- tapOn:
+    id: tab-index
+    waitToSettleTimeoutMs: 1500
+# Fresh = 0 steps today, 300 Wood and the welcome still unread. (Only `visible`
+# conditions set the flag: a `notVisible` one that turns out false first waits
+# ~7 s for the element to leave.)
+- evalScript: ${output.fresh = false}
+- runFlow:
+    when:
+      visible:
+        id: steps-today
+        text: "0"
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: wood-balance
+              text: "300"
+          commands:
+            - evalScript: ${output.fresh = true}
+- tapOn:
+    id: home-notifications
+- scrollUntilVisible:
+    element:
+      id: notice-welcome
+    direction: DOWN
+    optional: true
+# Read already (its label lost "unread").
+- runFlow:
+    when:
+      visible:
+        id: notice-welcome
+        text: "Welcome to Stridewood!, tap to open"
+    commands:
+      - evalScript: ${output.fresh = false}
+- runFlow:
+    when:
+      visible:
+        id: notifications-back
+    commands:
+      - tapOn:
+          id: notifications-back
+- runFlow:
+    when:
+      true: ${!output.fresh}
+    file: shared/fresh-player.yaml
+
 - tapOn:
     id: tab-index
     waitToSettleTimeoutMs: 1500

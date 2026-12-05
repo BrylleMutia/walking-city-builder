@@ -1,5 +1,8 @@
 # Suite settings. Only the flows at this level run as tests; shared/ holds
-# sub-flows they call. Flows run in this order and share app state.
+# sub-flows they call. Every flow sets up the state it needs (shared/ensure-*),
+# so each also runs alone; this order keeps that setup cheap: each flow mostly
+# finds what it needs left by the one before. Flows carry area tags in their
+# headers (smoke, home, shop, pack, city, ...) for running a group of them.
 executionOrder:
   continueOnFailure: false
   flowsOrder:

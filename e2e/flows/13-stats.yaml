@@ -1,9 +1,30 @@
 # Profile → "Your stats": the page opens with its Walking, Collection & town
-# and All time sections, and the back button returns to Profile. Runs after 10-cities, so
-# there are steps, opened packs and buildings to count (the numbers themselves
-# are covered by src/logic/stats.test.ts).
+# and All time sections, and the back button returns to Profile. It walks and
+# buys a pack first when the player has no steps today or no cards left, so
+# there is something to count (the numbers themselves are covered by
+# src/logic/stats.test.ts).
 appId: host.exp.exponent
+tags:
+  - stats
 ---
+- runFlow: shared/ensure-open.yaml
+- tapOn:
+    id: tab-index
+    waitToSettleTimeoutMs: 1500
+- runFlow:
+    when:
+      visible:
+        id: steps-today
+        text: "0"
+    commands:
+      - tapOn:
+          id: walk-500
+          retryTapIfNoChange: false
+      - assertVisible:
+          id: steps-today
+          text: "500"
+- runFlow: shared/ensure-cards.yaml
+
 - tapOn:
     id: tab-profile
     waitToSettleTimeoutMs: 1500

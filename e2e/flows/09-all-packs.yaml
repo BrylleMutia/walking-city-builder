@@ -1,43 +1,23 @@
-# Every set in the Shop can be bought. 03-buy-and-open already opened a Cozy
-# Downtown pack; this one buys Neon Harbor and Blossom Gardens (500 Wood each)
-# and checks each set's collection on Profile got cards.
+# Every set in the Shop can be bought. 03-buy-and-open covers Cozy Downtown and
+# opening a pack; this one buys Neon Harbor and Blossom Gardens (500 Wood each,
+# topped up first) and checks each set's collection on Profile got cards.
 appId: host.exp.exponent
+tags:
+  - shop
+  - pack
 ---
+- runFlow: shared/ensure-open.yaml
 - tapOn:
     id: tab-shop
     waitToSettleTimeoutMs: 1500
 - assertVisible: "3 sets"
 - takeScreenshot: 09-shop
 
-# Top up: 3 x 5,000 test steps roll ~1,500 Wood on the server (two packs need 1,000).
-- tapOn:
-    id: tab-profile
-    waitToSettleTimeoutMs: 1500
-- scrollUntilVisible:
-    element:
-      id: add-5000
-    direction: DOWN
-- tapOn:
-    id: add-5000
-    retryTapIfNoChange: false
-- tapOn:
-    id: add-5000
-    retryTapIfNoChange: false
-# Today's steps pass the daily goal around here: its celebration covers the screen.
-- runFlow: shared/close-goal-reached.yaml
-- tapOn:
-    id: add-5000
-    retryTapIfNoChange: false
-- runFlow: shared/close-goal-reached.yaml
-- tapOn:
-    id: tab-index
-    waitToSettleTimeoutMs: 1500
-- extendedWaitUntil:
-    visible:
-      id: wood-balance
-      # 1,000+ (possibly with a thousands separator)
-      text: "[1-9],?[0-9][0-9][0-9]"
-    timeout: 15000
+# Two packs need 1,000 Wood.
+- runFlow:
+    file: shared/ensure-wood.yaml
+    env:
+      MIN: "1000"
 
 # Buy each set and close the pack right away: the cards are already in the
 # collection, and 03-buy-and-open covers tearing and flicking through a pack.
@@ -51,11 +31,15 @@ appId: host.exp.exponent
       SET: blossom-gardens
 
 # Each pack's cards show up in that set's collection grid (at least 1 of 13
-# distinct items; more when the flow is re-run without a reset). Profile is
-# still scrolled down to Testing from the top-up, so the grids are above.
+# distinct items; more when the flow is re-run without a reset). Profile keeps
+# its scroll position: start from Testing, at the bottom, below the grids.
 - tapOn:
     id: tab-profile
     waitToSettleTimeoutMs: 1500
+- scrollUntilVisible:
+    element:
+      id: reset-data
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: collection-count-blossom-gardens

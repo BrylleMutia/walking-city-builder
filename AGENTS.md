@@ -370,31 +370,42 @@ If the user says stop, stop the run immediately and make sure no Maestro/runner 
 **Before running any tests, state the estimated runtime of what you're about to run (per flow and total); while a run is going, say how far along it is against that estimate; afterwards report the actual time.** Applies to e2e flows, the full suite, `npm test`, typecheck and lint. Use the table below; when a time is off by a lot, update the table.
 
 ### How long it takes (measured)
-Measured on the `Pixel_10_Pro` emulator, Maestro 2.12.1, with `run.ps1`'s default reduced motion (2026-12-04, #71). Each `npm run e2e` call adds ~20 s of setup, plus ~1 min when it has to restart Expo Go (first run after a `-FullMotion` run or the other way round, or after the app was restarted by hand).
+Measured on the `Pixel_10_Pro` emulator, Maestro 2.12.1, with `run.ps1`'s default reduced motion (2026-12-05, #72). Each `npm run e2e` call adds ~20 s of setup, plus ~1 min when it has to restart Expo Go (first run after a `-FullMotion` run or the other way round, after another worktree's run, or after the app was restarted by hand). A flow run alone sets up its own state (a reset, Wood, a pack, a building), so it takes longer than in the suite, where it mostly finds that state left by the flow before it.
 
-| Check | Time | Before #71 (2026-12-03) |
-|---|---|---|
-| `npm run typecheck` | 14 s | |
-| `npm run lint` | 39 s | |
-| `npm test` (364 tests) | 31 s | |
-| `00-reset` | 35–55 s (130 s with a cold start) | 100–118 s |
-| `01-tabs` | 38 s | 90 s |
-| `12-pull-to-refresh` | 29 s | 120 s |
-| `02-steps` | 9 s | 41 s |
-| `03-buy-and-open` | 58–63 s | 188 s |
-| `09-all-packs` | 111 s | 377–386 s |
-| `11-notifications` | 60 s with `-FullMotion`; fails with reduced motion until #76 | 35 s |
-| `04`, `05`, `06`, `07`, `08`, `10`, `13`, full suite | not measured yet: with reduced motion the suite stops at `04` / `11` until #76 | 39, 55, 165, 185, 33, 188, 48 s; suite ~25 min |
+| Check | Time | | | |
+|---|---|---|---|---|
+| `npm run typecheck` | 11 s | | | |
+| `npm run lint` | 24–35 s | | | |
+| `npm test` (364 tests) | 31 s | | | |
+
+| Flow | In the suite | Alone, after a reset | Alone, after another flow | Before #71 (full motion) |
+|---|---|---|---|---|
+| `00-reset` | 40 s | 34–63 s (130 s with a cold start) | — | 100–118 s |
+| `11-notifications` | 50 s | 50–53 s | 70 s (resets first) | 35 s |
+| `01-tabs` | 35 s | 45 s | 36 s | 90 s |
+| `12-pull-to-refresh` | 45 s | 48 s | 50 s | 120 s |
+| `02-steps` | 18 s | 20 s | 83 s (resets first) | 41 s |
+| `03-buy-and-open` | 76 s | 77 s | 107 s | 188 s |
+| `04-city-place` | 38 s | 84 s | 71 s | 39 s |
+| `05-persistence` | 78 s | 129 s | 76 s | 55 s |
+| `08-city-top-view` | 43 s | 95 s | 62 s | 33 s |
+| `09-all-packs` | 141 s | 114 s | 116 s | 377–386 s |
+| `10-cities` | 139 s | 163 s | 141–148 s | 188 s |
+| `13-stats` | 100 s | 124 s | 117–131 s | 48 s |
+| `06-components` | 99 s | 87 s | 101 s | 165 s |
+| `07-onboarding` | 137 s | 127 s | 192 s | 185 s |
+| **full suite** (`npm run e2e`, 14 flows) | **17 min 42 s** (flows 1,039 s) | | | ~25 min |
 
 ### E2E setup (Android emulator + Expo Go + Maestro)
 - Emulator: Android Studio AVD `Pixel_10_Pro` (Android 17). Fallback `loro-verification-api35` only if something is incompatible — say so when you switch.
 - Maestro is installed at `%USERPROFILE%\.maestro\bin`. Scripts disable its analytics.
 - **Reduced motion by default:** `run.ps1` sets the emulator's three animation scales to 0 for the run and restores them in a `finally` (a killed run is undone by the next one). Without it, Maestro waits out every tap and swipe on screens whose loops never stop. `-FullMotion` keeps animations on, for changes to animation; with it, `03` fails on a tear in most runs until #69 is fixed. Don't use `-FullMotion` for routine checks.
-- **Flow timing rules:** every `waitForAnimationToEnd` has `timeout: 3000`; taps and swipes on screens that keep animating get `waitToSettleTimeoutMs: 1500` (Maestro 2.12.1 applies it before and after the tap). `shared/open-app.yaml` reuses an app that already shows its tabs; pass `env: { COLD: "true" }` for a real restart.
+- **Flow timing rules:** every `waitForAnimationToEnd` has `timeout: 3000`; taps and swipes on screens that keep animating get `waitToSettleTimeoutMs: 1500` (Maestro 2.12.1 applies it before and after the tap). `shared/ensure-open.yaml` reuses an app that already shows its tabs; pass `env: { COLD: "true" }` for a real restart.
 - **Two dev servers**: 8081 (tunnel, `--dev-client`, for the user's phone and its dev build — leave it alone) and **8082 (local, `--go`, for the emulator/tests)**. With `expo-dev-client` installed, `expo start` targets the dev build unless given `--go`. A tunnel server sends the emulator over the internet, which fails.
-- The emulator reaches Metro via **`adb reverse tcp:8082 tcp:8082`** and `exp://localhost:8082` (the `10.0.2.2` alias fails to download the bundle on this image). `start-app.ps1` sets this up.
+- **One emulator, several worktrees:** a Metro counts as this checkout's only when its `/status` names this project root. When 8082 serves another worktree, `run.ps1` uses (or starts) this checkout's Metro on the next port up to 8099; `E2E_METRO_PORT` overrides. It restarts Expo Go before the flows when the app last loaded another checkout's bundle (stamp in `%TEMP%\stridewood-e2e-app.txt`), and refuses to start while another Maestro run uses the emulator. Close a Metro you started when the worktree is done.
+- The emulator reaches Metro via **`adb reverse tcp:<port> tcp:<port>`** and `exp://localhost:<port>` (the `10.0.2.2` alias fails to download the bundle on this image). `start-app.ps1` sets this up.
 - `start-app.ps1` installs the Expo Go version matching the SDK if the emulator has another one.
-- Flows run in the order in `e2e/flows/config.yaml` and share state (`00-reset` first). Use `testID`s for selectors; add `retryTapIfNoChange: false` to taps that change game state.
+- **Every flow runs alone** (`-Flow`, from a fresh player or after any other flow): it starts with `shared/ensure-open.yaml` and sets up its state with `shared/ensure-wood|ensure-cards|ensure-built|empty-city` (no-ops when the state is there) or compares against values it recorded; `fresh-player` (a reset) only when exact fresh numbers are checked and the state isn't fresh. `config.yaml`'s order (full suite) keeps that setup cheap. New flows follow the same rule and get area tags in their header (`home`, `shop`, `pack`, `city`, `onboarding`, `account`, `notifications`, `stats`, `components`, `persistence`; `smoke` = quick core `00`–`04`; `motion` = also run with `-FullMotion` after animation changes: `03`, `12`). See `e2e/README.md`. Use `testID`s for selectors; add `retryTapIfNoChange: false` to taps that change game state.
 - Gesture coordinates are screen percentages tied to the pack layout — update `03-buy-and-open.yaml` (and the note in `e2e/README.md`) whenever the pack size/position changes. `08-city-top-view.yaml` taps lots by screen percentage in the top view (lot 7,7 ≈ 47%, 47%): update it when the top view's zoom (`TOP_ZOOM` in `CityMap.tsx`) or the City layout changes. The press-and-hold drag isn't covered by Maestro; check it by hand (`adb shell input motionevent DOWN/MOVE/UP`).
 - Artifacts (screenshots, JUnit report, logcat) go to `e2e-artifacts/<timestamp>/` (git-ignored). Look at the screenshots; a green run isn't proof the UI looks right.
 

@@ -1,0 +1,60 @@
+# Makes sure the player has at least ${MIN} Wood (env MIN, e.g. "300"). Does
+# nothing more than read the balance when they do. Otherwise it taps Profile ->
+# Testing -> +5,000 steps as often as needed and waits for the server to roll the
+# Wood: 10% per step is ~500 a tap, and 400 is counted, so one tap too few is
+# practically impossible. Ends on Home with output.wood = the balance.
+# Steps per day are capped (game_config.max_daily_steps, 60,000 = 12 taps): many
+# runs on one day without a reset can reach it, and then this fails at the end.
+appId: host.exp.exponent
+---
+- tapOn:
+    id: tab-index
+    waitToSettleTimeoutMs: 1500
+- copyTextFrom:
+    id: wood-balance
+- evalScript: ${output.wood = parseInt(maestro.copiedText.replace(/[^0-9]/g, ''), 10)}
+- evalScript: ${output.woodTaps = Math.max(0, Math.ceil((Number(MIN) - output.wood) / 400))}
+
+- runFlow:
+    when:
+      true: ${output.woodTaps > 0}
+    commands:
+      - tapOn:
+          id: tab-profile
+          waitToSettleTimeoutMs: 1500
+      - scrollUntilVisible:
+          element:
+            id: add-5000
+          direction: DOWN
+      - repeat:
+          times: ${output.woodTaps}
+          commands:
+            - tapOn:
+                id: add-5000
+                retryTapIfNoChange: false
+            # Today's steps can pass the daily goal here: its popup covers the button.
+            - waitForAnimationToEnd:
+                timeout: 3000
+            - runFlow: close-goal-reached.yaml
+      - tapOn:
+          id: tab-index
+          waitToSettleTimeoutMs: 1500
+      # The steps sync ~1.2 s after the last tap and the server answers with the
+      # new balance: read it again every second, for up to 20 s.
+      - repeat:
+          while:
+            true: ${output.wood < Number(MIN)}
+          times: 20
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  id: never-shown-just-wait
+                timeout: 1000
+                optional: true
+            - copyTextFrom:
+                id: wood-balance
+            - evalScript: ${output.wood = parseInt(maestro.copiedText.replace(/[^0-9]/g, ''), 10)}
+
+- assertTrue:
+    condition: ${output.wood >= Number(MIN)}
+    label: At least ${MIN} Wood

@@ -1,5 +1,7 @@
 # Brings the app up on its tabs: cold-starts Expo Go and loads this project from
-# Metro on the host machine, unless the app is already open (see below).
+# Metro on the host machine, unless the app is already open (see below). Every
+# flow starts with it, so each one also runs alone (`-Flow`). run.ps1 makes sure
+# an app that is already open shows this checkout's bundle.
 # start-app.ps1 maps the host's Metro port into the emulator with adb reverse,
 # so the emulator reaches it as localhost.
 # run.ps1 passes the real URL with -e METRO_URL; without one it falls back to

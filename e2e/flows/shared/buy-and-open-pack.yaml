@@ -2,31 +2,8 @@
 # cards out, flick through all five, summary, done. Needs enough Wood.
 appId: host.exp.exponent
 ---
-- tapOn:
-    id: tab-shop
-    waitToSettleTimeoutMs: 1500
-# The Booster packs row scrolls sideways (its cards sit at ~46-70% of the
-# height): swipe it left until the set's card shows.
-- repeat:
-    while:
-      notVisible:
-        id: set-card-${SET}
-    times: 3
-    commands:
-      - swipe:
-          start: 85%, 57%
-          end: 20%, 57%
-          duration: 400
-          waitToSettleTimeoutMs: 1500
-- swipe:
-    start: 85%, 57%
-    end: 20%, 57%
-    duration: 400
-    waitToSettleTimeoutMs: 1500
-- tapOn:
-    id: set-card-${SET}
-- assertVisible: "About this set"
-- takeScreenshot: 09-${SET}-detail
+- runFlow: open-set.yaml
+- takeScreenshot: ${SET}-detail
 - tapOn:
     id: buy-pack
     retryTapIfNoChange: false
@@ -37,7 +14,7 @@ appId: host.exp.exponent
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 09-${SET}-sealed
+- takeScreenshot: ${SET}-sealed
 - swipe:
     start: 20%, 29%
     end: 82%, 29%
@@ -55,7 +32,7 @@ appId: host.exp.exponent
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 09-${SET}-card-1
+- takeScreenshot: ${SET}-card-1
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
@@ -78,7 +55,7 @@ appId: host.exp.exponent
 - assertVisible: "Card 5 of 5.*"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 09-${SET}-card-5
+- takeScreenshot: ${SET}-card-5
 - tapOn:
     point: 50%, 50%
     retryTapIfNoChange: false
@@ -89,7 +66,7 @@ appId: host.exp.exponent
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 09-${SET}-summary
+- takeScreenshot: ${SET}-summary
 - tapOn:
     id: pack-done
     retryTapIfNoChange: false
