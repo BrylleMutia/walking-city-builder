@@ -22,9 +22,9 @@ export type Database = {
         Relationships: []
       }
       cities: {
-        Row: { created_at: string; id: string; name: string | null; position: number; user_id: string }
-        Insert: { created_at?: string; id?: string; name?: string | null; position: number; user_id: string }
-        Update: { created_at?: string; id?: string; name?: string | null; position?: number; user_id?: string }
+        Row: { created_at: string; expansions: number; height: number; id: string; min_x: number; min_y: number; name: string | null; position: number; user_id: string; width: number }
+        Insert: { created_at?: string; expansions?: number; height?: number; id?: string; min_x?: number; min_y?: number; name?: string | null; position: number; user_id: string; width?: number }
+        Update: { created_at?: string; expansions?: number; height?: number; id?: string; min_x?: number; min_y?: number; name?: string | null; position?: number; user_id?: string; width?: number }
         Relationships: [
           { foreignKeyName: "cities_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ]
@@ -48,9 +48,9 @@ export type Database = {
         ]
       }
       game_config: {
-        Row: { cards_per_pack: number; city_price_step: number; foil_chance: number; grid_size: number; id: boolean; max_cities: number; max_daily_steps: number; starting_balance: number; wood_drop_chance: number }
-        Insert: { cards_per_pack?: number; city_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_daily_steps?: number; starting_balance?: number; wood_drop_chance?: number }
-        Update: { cards_per_pack?: number; city_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_daily_steps?: number; starting_balance?: number; wood_drop_chance?: number }
+        Row: { cards_per_pack: number; city_price_step: number; expand_lots: number; expand_price_step: number; foil_chance: number; grid_size: number; id: boolean; max_cities: number; max_city_size: number; max_daily_steps: number; starting_balance: number; wood_drop_chance: number }
+        Insert: { cards_per_pack?: number; city_price_step?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; starting_balance?: number; wood_drop_chance?: number }
+        Update: { cards_per_pack?: number; city_price_step?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; starting_balance?: number; wood_drop_chance?: number }
         Relationships: []
       }
       inventory: {
@@ -130,6 +130,7 @@ export type Database = {
       delete_city: { Args: { p_city_id: string }; Returns: Json }
       // Service role only (push-news receipts, #43), guarded by the Vault secret.
       due_push_tickets: { Args: { p_limit?: number; p_secret: string }; Returns: { id: string }[] }
+      expand_city: { Args: { p_city_id: string; p_side: string }; Returns: Json }
       forget_push_tokens: { Args: { p_secret: string; p_tokens: string[] }; Returns: number }
       get_city: { Args: { p_city_id: string }; Returns: Json }
       get_my_state: { Args: { p_city_id?: string; p_since?: string }; Returns: Json }
