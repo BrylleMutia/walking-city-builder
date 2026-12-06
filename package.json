@@ -55,6 +55,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "e2e": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e/run.ps1",
+    "e2e:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e/run.ps1 -Smoke",
+    "e2e:changed": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e/run.ps1 -Changed",
     "e2e:emulator": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e/emulator.ps1",
     "e2e:shot": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e/screenshot.ps1"
   },
