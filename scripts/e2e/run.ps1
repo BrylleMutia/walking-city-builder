@@ -127,8 +127,11 @@ $flows = $FlowsDir
 # failure). A subset is passed as files in the order chosen above: Maestro
 # 2.12.1 applies flowsOrder only when the selected flows are its exact first
 # entries, else it runs them in folder order. -Tags also goes to Maestro.
-$targets = if ($full) { @($flows) } else { @($selected | ForEach-Object { Join-Path $flows "$_.yaml" }) }
-$tagArgs = if ($Tags.Count -and -not $full) { @('--include-tags', ($Tags -join ',')) } else { @() }
+# The outer @() matters: an 'if' used as a value unrolls a one-element array
+# into a plain string, and splatting a string passes it one character per
+# argument (the full suite's folder or a single -Flow reached Maestro as 'C', ':', ...).
+$targets = @(if ($full) { $flows } else { $selected | ForEach-Object { Join-Path $flows "$_.yaml" } })
+$tagArgs = @(if ($Tags.Count -and -not $full) { '--include-tags', ($Tags -join ',') })
 $metroUrl = "exp://localhost:$MetroPort"
 
 # --- Reduced motion -------------------------------------------------------
