@@ -11,7 +11,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $file = Join-Path $dir "$Name.png"
 
 # Capture on the device and pull it: piping PNG bytes through PowerShell would corrupt them.
-& $Adb -s $serial shell screencap -p /sdcard/e2e-shot.png
-& $Adb -s $serial pull /sdcard/e2e-shot.png $file | Out-Null
-& $Adb -s $serial shell rm /sdcard/e2e-shot.png
+[void](Invoke-AdbChecked -AdbArgs @('-s', $serial, 'shell', 'screencap', '-p', '/sdcard/e2e-shot.png') -TimeoutSec 30)
+[void](Invoke-AdbChecked -AdbArgs @('-s', $serial, 'pull', '/sdcard/e2e-shot.png', $file) -TimeoutSec 30)
+[void](Invoke-Adb -AdbArgs @('-s', $serial, 'shell', 'rm', '/sdcard/e2e-shot.png'))
 Write-Host $file

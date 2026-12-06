@@ -20,17 +20,24 @@ if (-not $serial) {
   Start-Process -FilePath $Emulator -ArgumentList $emuArgs -WindowStyle Minimized | Out-Null
 }
 
+# Each adb call gets at most the time left, so a device that stops answering
+# can't stretch the deadline. A booting device may not answer 'getprop' for a
+# while: that's "not booted yet". A stuck 'adb devices' (the server itself) is
+# fatal at once: Get-EmulatorSerial throws.
 $deadline = (Get-Date).AddMinutes(5)
 $booted = $false
 while ((Get-Date) -lt $deadline) {
   $serial = Get-EmulatorSerial
   if ($serial) {
-    $flag = (& $Adb -s $serial shell getprop sys.boot_completed 2>$null | Out-String).Trim()
-    if ($flag -eq '1') { $booted = $true; break }
+    $left = [int][math]::Ceiling(($deadline - (Get-Date)).TotalSeconds)
+    try {
+      $flag = (Invoke-Adb -AdbArgs @('-s', $serial, 'shell', 'getprop', 'sys.boot_completed') -TimeoutSec ([math]::Max(1, [math]::Min(10, $left)))).Output
+      if ($flag -eq '1') { $booted = $true; break }
+    } catch { }
   }
   Start-Sleep -Seconds 2
 }
-if (-not $booted) { throw 'Emulator did not finish booting within 5 minutes.' }
+if (-not $booted) { throw "Emulator did not finish booting within 5 minutes. If adb stopped answering: $AdbFixHint" }
 
-$version = (& $Adb -s $serial shell getprop ro.build.version.release | Out-String).Trim()
+$version = Invoke-AdbChecked -AdbArgs @('-s', $serial, 'shell', 'getprop', 'ro.build.version.release')
 Write-Host "Emulator ready: $serial (Android $version)"

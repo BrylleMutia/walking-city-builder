@@ -27,7 +27,7 @@ Write-Host "Metro for this checkout is running on port $MetroPort."
 # Expo Go fails to download the bundle via the 10.0.2.2 host alias on this
 # emulator image, but loads instantly over adb reverse. Mappings reset when the
 # emulator restarts, so set it every run.
-& $Adb -s $serial reverse "tcp:$MetroPort" "tcp:$MetroPort" | Out-Null
+[void](Invoke-AdbChecked -AdbArgs @('-s', $serial, 'reverse', "tcp:$MetroPort", "tcp:$MetroPort"))
 
 # Expo Go must match the project's SDK, or it shows "Project is incompatible".
 # Ask Expo which Expo Go build goes with this SDK and install it if the emulator has another.
@@ -36,14 +36,16 @@ $versions = (Invoke-RestMethod -Uri 'https://api.expo.dev/v2/versions/latest' -T
 $sdkInfo = $versions.sdkVersions."$sdkMajor.0.0"
 if (-not $sdkInfo -or -not $sdkInfo.androidClientUrl) { throw "Expo has no Expo Go build listed for SDK $sdkMajor." }
 
-$installed = (& $Adb -s $serial shell dumpsys package host.exp.exponent | Select-String 'versionName=' | Select-Object -First 1)
+$installed = ((Invoke-Adb -AdbArgs @('-s', $serial, 'shell', 'dumpsys', 'package', 'host.exp.exponent') -TimeoutSec 60).Output -split "`r?`n" |
+  Select-String 'versionName=' | Select-Object -First 1)
 $installedVersion = if ($installed) { ($installed.ToString() -split '=')[1].Trim() } else { 'none' }
 
 if ($installedVersion -ne $sdkInfo.androidClientVersion) {
   Write-Host "Expo Go on the emulator is $installedVersion; installing $($sdkInfo.androidClientVersion) for SDK $sdkMajor..."
   $apk = Join-Path $env:TEMP "Expo-Go-$($sdkInfo.androidClientVersion).apk"
   if (-not (Test-Path $apk)) { Invoke-WebRequest -Uri $sdkInfo.androidClientUrl -OutFile $apk -UseBasicParsing }
-  & $Adb -s $serial install -r $apk
-  if ($LASTEXITCODE -ne 0) { throw 'Installing Expo Go failed.' }
+  $install = Invoke-Adb -AdbArgs @('-s', $serial, 'install', '-r', $apk) -TimeoutSec 300
+  if ($install.Output) { Write-Host $install.Output }
+  if ($install.ExitCode -ne 0) { throw "Installing Expo Go failed: $($install.Error)" }
 }
 Write-Host "Expo Go $($sdkInfo.androidClientVersion) is on the emulator."
