@@ -40,14 +40,6 @@ appId: host.exp.exponent
           notVisible:
             id: clear-city-modal
           timeout: 10000
-      # The "fresh lawn" toast lies under the sheet, level with the close
-      # button, and takes taps meant for it: each one fans the toast out, which
-      # pauses its auto-close. Let it close (4 s) before tapping.
-      - extendedWaitUntil:
-          visible:
-            id: never-shown-just-wait
-          timeout: 5000
-          optional: true
       # The City screen stays in the hierarchy behind the sheet (and the row
       # shows the same "lots built"), so only the close button going away
       # proves the sheet closed.
