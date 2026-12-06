@@ -68,12 +68,12 @@ describe('sanitizeCache', () => {
       avatarId: 'curly' as const,
       haul: { steps: 420, wood: 44 },
       cities: [
-        { id: HOME, name: null, position: 0, lots: 2 },
-        { id: HARBOR, name: 'Harbor Side', position: 1, lots: 1 },
+        { id: HOME, name: null, position: 0, lots: 2, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
+        { id: HARBOR, name: 'Harbor Side', position: 1, lots: 1, bounds: { x: -5, y: 0, w: 21, h: 16 }, expansions: 1 },
       ],
       activeCityId: HOME,
       placedElsewhere: { 'lamp-post': 1 },
-      cityTiles: { [HARBOR]: [{ itemId: 'lamp-post' as const, x: 4, y: 4 }] },
+      cityTiles: { [HARBOR]: [{ itemId: 'lamp-post' as const, x: -4, y: 4 }] },
       notifications: [
         {
           id: '00000000-0000-4000-8000-000000000001',
@@ -142,14 +142,18 @@ describe('sanitizeCache', () => {
       {
         pendingCity: [
           { op: 'move', fx: 1, fy: 1, tx: 15, ty: 15 },
-          { op: 'move', fx: 1, fy: 1, tx: 16, ty: 0 },
+          { op: 'move', fx: 1, fy: 1, tx: -5, ty: 16 }, // new land: replay decides
+          { op: 'move', fx: 1, fy: 1, tx: 64, ty: 0 }, // beyond any lot the server holds
           { op: 'move', fx: 'a', fy: 1, tx: 2, ty: 2 },
           { op: 'move', x: 1, y: 1 },
         ],
       },
       TODAY,
     );
-    expect(out.pendingCity).toEqual([{ cityId: null, op: 'move', fx: 1, fy: 1, tx: 15, ty: 15 }]);
+    expect(out.pendingCity).toEqual([
+      { cityId: null, op: 'move', fx: 1, fy: 1, tx: 15, ty: 15 },
+      { cityId: null, op: 'move', fx: 1, fy: 1, tx: -5, ty: 16 },
+    ]);
   });
 
   it('keeps a valid name and falls back to the default for a bad one', () => {
@@ -205,8 +209,8 @@ describe('sanitizeCache', () => {
       TODAY,
     );
     expect(out.cities).toEqual([
-      { id: HOME, name: null, position: 0, lots: 3 },
-      { id: HARBOR, name: null, position: 1, lots: 0 },
+      { id: HOME, name: null, position: 0, lots: 3, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
+      { id: HARBOR, name: null, position: 1, lots: 0, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
     ]);
     expect(out.activeCityId).toBeNull();
     expect(out.placedElsewhere).toEqual({ 'lamp-post': 2 });
@@ -218,6 +222,36 @@ describe('sanitizeCache', () => {
     expect(sanitizeCache({ cities: [{ id: HOME, position: 0 }], activeCityId: HOME, cityTiles: { [HOME]: [] } }, TODAY).cityTiles).toEqual({});
   });
 
+  it('keeps tiles on expanded land, each city on its own lawn', () => {
+    const out = sanitizeCache(
+      {
+        cities: [
+          { id: HOME, name: null, position: 0, lots: 2, bounds: { x: -5, y: -5, w: 21, h: 21 }, expansions: 2 },
+          { id: HARBOR, name: null, position: 1, lots: 1, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
+        ],
+        activeCityId: HOME,
+        city: [
+          { itemId: 'lamp-post', x: -3, y: -2 },
+          { itemId: 'bakery', x: 15, y: 0 }, // half off the east edge, which never moved
+        ],
+        cityTiles: { [HARBOR]: [{ itemId: 'lamp-post', x: -3, y: -2 }, { itemId: 'bakery', x: 2, y: 2 }] },
+      },
+      TODAY,
+    );
+    expect(out.city).toEqual([{ itemId: 'lamp-post', x: -3, y: -2 }]);
+    // Harbor never grew: the same negative lot is off its lawn.
+    expect(out.cityTiles[HARBOR]).toEqual([{ itemId: 'bakery', x: 2, y: 2 }]);
+    expect(out.cities[0]).toMatchObject({ bounds: { x: -5, y: -5, w: 21, h: 21 }, expansions: 2 });
+  });
+
+  it('reads a broken lawn as a new city one', () => {
+    const lawn = (bounds: unknown, expansions?: unknown) =>
+      sanitizeCache({ cities: [{ id: HOME, name: null, position: 0, lots: 0, bounds, expansions }] }, TODAY).cities[0];
+    expect(lawn('big', -1)).toMatchObject({ bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 });
+    expect(lawn({ x: 2, y: 0, w: 16, h: 16 }).bounds).toEqual({ x: 0, y: 0, w: 16, h: 16 });
+    expect(lawn({ x: -40, y: 0, w: 50, h: 16 }).bounds).toEqual({ x: 0, y: 0, w: 16, h: 16 });
+  });
+
   it('treats a missing or broken onboarding flag as "not onboarded"', () => {
     expect(sanitizeCache({ onboarded: 'yes', profilePending: 1 }, TODAY)).toMatchObject({
       onboarded: false,
@@ -227,6 +261,28 @@ describe('sanitizeCache', () => {
 });
 
 describe('migrateCache', () => {
+  it('gives every v13 city a 16×16 lawn at 0,0, keeping its town', () => {
+    const v13 = {
+      ...initialData(TODAY),
+      collection: { 'lamp-post': { count: 1, foil: 0 }, bakery: { count: 1, foil: 0 } },
+      cities: [
+        { id: HOME, name: null, position: 0, lots: 1 },
+        { id: HARBOR, name: 'Harbor Side', position: 1, lots: 2 },
+      ],
+      activeCityId: HOME,
+      city: [{ itemId: 'lamp-post', x: 15, y: 15 }],
+      cityTiles: { [HARBOR]: [{ itemId: 'bakery', x: 0, y: 0 }] },
+    };
+    const out = migrateCache(v13, 13, TODAY);
+    expect(CACHE_VERSION).toBe(14);
+    expect(out.cities.map((c) => [c.bounds, c.expansions])).toEqual([
+      [{ x: 0, y: 0, w: 16, h: 16 }, 0],
+      [{ x: 0, y: 0, w: 16, h: 16 }, 0],
+    ]);
+    expect(out.city).toEqual(v13.city);
+    expect(out.cityTiles).toEqual(v13.cityTiles);
+  });
+
   it('upgrades an unversioned (v0) cache, dropping session-only fields', () => {
     const v0 = { ...initialData(TODAY), balance: 4200, cloud: 'online', hydrated: true, hapticsOn: true };
     const out = migrateCache(v0, 0, TODAY);

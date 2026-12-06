@@ -1,6 +1,6 @@
 import {
   DIR,
-  GRID_SIZE,
+  START_GRID,
   EMPTY_HAUL,
   HAUL_MIN_STEPS,
   CITY_PRICE_STEP,
@@ -45,6 +45,19 @@ import {
   notInTown,
   packNews,
   packProgress,
+  START_BOUNDS,
+  EXPAND_LOTS,
+  MAX_CITY_SIZE,
+  boundsFrom,
+  boundsOf,
+  canExpand,
+  expandPrice,
+  expandedBounds,
+  inBounds,
+  lotIndex,
+  lotXY,
+  occupancy,
+  type CitySide,
 } from './gameLogic';
 
 type TestId =
@@ -258,10 +271,10 @@ describe('collection and city', () => {
     expect(placeItem(a, 'bakery', 1, 0)).toBeNull();
     const b = placeItem(a, 'bakery', 2, 0)!;
     expect(placeItem(b, 'bakery', 4, 0)).toBeNull(); // none left
-    expect(GRID_SIZE).toBe(16); // must match the server's game_config.grid_size
+    expect(START_GRID).toBe(16); // must match the server's game_config.grid_size
     expect(placeItem(owned, 'bakery', 14, 15)).not.toBeNull();
     expect(placeItem(owned, 'bakery', 15, 15)).toBeNull(); // its right half would be off the lawn
-    expect(placeItem(owned, 'bakery', GRID_SIZE, 0)).toBeNull();
+    expect(placeItem(owned, 'bakery', START_GRID, 0)).toBeNull();
     expect(placeItem(owned, 'bakery', -1, 0)).toBeNull();
     expect(placeItem(initialData(), 'bakery', 0, 0)).toBeNull();
   });
@@ -352,7 +365,7 @@ describe('moveItem (top-down editing)', () => {
   it('refuses the same lot, an empty source and off-lawn targets', () => {
     expect(moveItem(built, 1, 1, 1, 1)).toBeNull();
     expect(moveItem(built, 9, 9, 3, 3)).toBeNull();
-    expect(moveItem(built, 1, 1, GRID_SIZE, 0)).toBeNull();
+    expect(moveItem(built, 1, 1, START_GRID, 0)).toBeNull();
     expect(moveItem(built, 1, 1, -1, 0)).toBeNull();
     expect(moveItem(built, 1, 1, 0.5, 0)).toBeNull();
   });
@@ -525,8 +538,8 @@ describe('several cities (shared pool)', () => {
   const A = 'city-a';
   const B = 'city-b';
   const cities = [
-    { id: A, name: null, position: 0, lots: 0 },
-    { id: B, name: 'Harbor Side', position: 1, lots: 0 },
+    { id: A, name: null, position: 0, lots: 0, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
+    { id: B, name: 'Harbor Side', position: 1, lots: 0, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
   ];
   const owned = { ...addCards(initialData(), [card('lamp-post'), card('flower-kiosk')]), cities, activeCityId: A };
 
@@ -563,7 +576,7 @@ describe('several cities (shared pool)', () => {
   });
 
   it('names cities by default until renamed', () => {
-    const three = [...cities, { id: 'city-c', name: null, position: 5, lots: 0 }];
+    const three = [...cities, { id: 'city-c', name: null, position: 5, lots: 0, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 }];
     expect(cityDisplayName(three, A, 'Bry')).toBe("Bry's Town");
     expect(cityDisplayName(three, B, 'Bry')).toBe('Harbor Side');
     expect(cityDisplayName(three, 'city-c', 'Bry')).toBe('Town 3');
@@ -680,5 +693,129 @@ describe('raisePastDays (steps walked while the app was closed)', () => {
     const { next, raised } = raisePastDays(s, [{ key: '2026-11-27', steps: 4000 }]);
     expect(next).toBe(s);
     expect(raised).toEqual([]);
+  });
+});
+
+describe('expanded cities (each city its own lawn)', () => {
+  const HOME = 'city-home';
+  // Bought west, then north: 21×21 from (-5, -5); the old 16×16 lawn is still 0..15.
+  const grown = { x: -5, y: -5, w: 21, h: 21 };
+  const city = (bounds: { x: number; y: number; w: number; h: number }, expansions = 2) => ({
+    id: HOME,
+    name: null,
+    position: 0,
+    lots: 0,
+    bounds,
+    expansions,
+  });
+  const owned = {
+    ...addCards(initialData(), [card('bakery'), card('bakery'), card('lamp-post'), card('flower-kiosk'), card('cobblestone-street')]),
+    cities: [city(grown)],
+    activeCityId: HOME,
+  };
+
+  it('reads the active city lawn, and a new city lawn before the first sync', () => {
+    expect(boundsOf(owned)).toEqual(grown);
+    expect(boundsOf(initialData())).toEqual(START_BOUNDS);
+    expect(boundsOf({})).toEqual(START_BOUNDS);
+    // activeCityId null means the first city.
+    expect(boundsOf({ ...owned, activeCityId: null })).toEqual(grown);
+  });
+
+  it('indexes lots row by row from the top-left corner, negative or not', () => {
+    expect(lotIndex(START_BOUNDS, 3, 2)).toBe(2 * 16 + 3); // same index as before expansion existed
+    expect(lotIndex(grown, -5, -5)).toBe(0);
+    expect(lotIndex(grown, 0, 0)).toBe(5 * 21 + 5);
+    for (const i of [0, 7, 20, 21, 440]) expect(lotIndex(grown, ...lotXY(grown, i))).toBe(i);
+    expect(inBounds(grown, -5, 15)).toBe(true);
+    expect(inBounds(grown, -6, 0)).toBe(false);
+    expect(inBounds(grown, 16, 0)).toBe(false);
+    expect(inBounds(grown, -0.5, 0)).toBe(false);
+  });
+
+  it('places on new land with negative lots and refuses one lot outside', () => {
+    const a = placeItem(owned, 'bakery', -5, -5)!; // covers (-5,-5) and (-4,-5)
+    expect(a.city).toEqual([{ itemId: 'bakery', x: -5, y: -5 }]);
+    expect(objectAt(a, -4, -5)).toEqual({ itemId: 'bakery', x: -5, y: -5 });
+    expect(placeItem(a, 'lamp-post', -4, -5)).toBeNull(); // taken by the bakery's right half
+    expect(placeItem(owned, 'lamp-post', -6, 0)).toBeNull();
+    expect(placeItem(owned, 'lamp-post', 0, -6)).toBeNull();
+    expect(placeItem(owned, 'bakery', 15, 0)).toBeNull(); // east edge didn't move
+    expect(placeItem(owned, 'lamp-post', 15, 15)).not.toBeNull();
+    // The same lot is off the lawn of a city that hasn't grown.
+    expect(placeItem({ ...owned, cities: [city(START_BOUNDS, 0)] }, 'lamp-post', -1, 0)).toBeNull();
+  });
+
+  it('moves across the old edge and swaps on negative lots', () => {
+    let s = placeItem(owned, 'lamp-post', 2, 2)!;
+    s = placeItem(s, 'flower-kiosk', -3, -1)!;
+    const moved = moveItem(s, 2, 2, -2, 4)!;
+    expect(moved.city[0]).toEqual({ itemId: 'lamp-post', x: -2, y: 4 });
+    const swapped = moveItem(moved, -2, 4, -3, -1)!;
+    expect(swapped.city).toEqual([
+      { itemId: 'lamp-post', x: -3, y: -1 },
+      { itemId: 'flower-kiosk', x: -2, y: 4 },
+    ]);
+    expect(moveItem(moved, -2, 4, -6, 4)).toBeNull();
+    // A queued move onto new land replays the same way.
+    expect(applyCityOps(s, [{ cityId: HOME, op: 'move', fx: 2, fy: 2, tx: -5, ty: -5 }]).city[0]).toEqual({
+      itemId: 'lamp-post',
+      x: -5,
+      y: -5,
+    });
+  });
+
+  it('connects paths across negative lots', () => {
+    let s = placeItem(owned, 'cobblestone-street', -1, 0)!;
+    s = placeItem(s, 'cobblestone-street', 0, 0)!;
+    expect(pathMask(s, -1, 0)).toBe(DIR.E);
+    expect(pathMask(s, 0, 0)).toBe(DIR.W);
+  });
+
+  it('fits a city to the lawn it is given', () => {
+    const tiles = [
+      { itemId: 'lamp-post' as const, x: -3, y: -2 },
+      { itemId: 'bakery' as const, x: 15, y: 0 }, // half off any lawn ending at x = 15
+    ];
+    expect(fitCity(tiles, grown)).toEqual([tiles[0]]);
+    expect(fitCity(tiles)).toEqual([]); // a 16×16 lawn keeps neither
+    const occ = occupancy(fitCity(tiles, grown), grown);
+    expect(occ).toHaveLength(21 * 21);
+    expect(occ[lotIndex(grown, -3, -2)]).toBe(0);
+  });
+
+  it('prices strips 500, 1,000, 1,500, 2,000 Wood, like the server', () => {
+    expect([0, 1, 2, 3].map((expansions) => expandPrice({ expansions }))).toEqual([500, 1000, 1500, 2000]);
+  });
+
+  it('grows north and west into lower lots, south and east further out', () => {
+    expect(EXPAND_LOTS).toBe(5); // must match game_config.expand_lots
+    const sides: CitySide[] = ['north', 'east', 'south', 'west'];
+    expect(sides.map((side) => expandedBounds(START_BOUNDS, side))).toEqual([
+      { x: 0, y: -5, w: 16, h: 21 },
+      { x: 0, y: 0, w: 21, h: 16 },
+      { x: 0, y: 0, w: 16, h: 21 },
+      { x: -5, y: 0, w: 21, h: 16 },
+    ]);
+  });
+
+  it('stops each axis at the cap', () => {
+    expect(MAX_CITY_SIZE).toBe(26); // must match game_config.max_city_size
+    const wide = city({ x: -5, y: 0, w: 26, h: 16 });
+    expect(canExpand(wide, 'east')).toBe(false);
+    expect(canExpand(wide, 'west')).toBe(false);
+    expect(canExpand(wide, 'north')).toBe(true);
+    expect(canExpand(city(grown), 'south')).toBe(true); // 21 + 5 = 26 is still allowed
+    expect(canExpand(city({ x: 0, y: -5, w: 16, h: 26 }), 'south')).toBe(false);
+  });
+
+  it('reads loose lawn values with the server table checks', () => {
+    expect(boundsFrom(-5, -10, 21, 26)).toEqual({ x: -5, y: -10, w: 21, h: 26 });
+    expect(boundsFrom(undefined, 0, 16, 16)).toEqual(START_BOUNDS);
+    expect(boundsFrom(1, 0, 16, 16)).toEqual(START_BOUNDS); // the corner never moves right
+    expect(boundsFrom(-33, 0, 40, 16)).toEqual(START_BOUNDS);
+    expect(boundsFrom(0, 0, 65, 16)).toEqual(START_BOUNDS);
+    expect(boundsFrom(0, 0, 0, 16)).toEqual(START_BOUNDS);
+    expect(boundsFrom(0, 0, 16.5, 16)).toEqual(START_BOUNDS);
   });
 });

@@ -37,12 +37,32 @@ describe('applyServerState with several cities', () => {
     const s = applyServerState(initialData('2026-11-17'), multi, '2026-11-17');
     expect(s.activeCityId).toBe('b');
     expect(s.cities.map((c) => c.name)).toEqual([null, 'Harbor Side']);
+    // An older server sends no lawn: every city is 16×16 then.
+    expect(s.cities[0]).toMatchObject({ bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 });
     // 3 cobblestones placed in all, 1 here: 2 elsewhere.
     expect(s.placedElsewhere).toEqual({ 'cobblestone-street': 2, bakery: 1 });
   });
 
+  it("takes each city's own lawn, falling back to 16×16 for values that make no sense", () => {
+    const grown: ServerState = {
+      ...server,
+      cities: [
+        { id: 'a', name: null, position: 0, lots: 1, min_x: -5, min_y: -10, width: 21, height: 26, expansions: 3 },
+        { id: 'b', name: null, position: 1, lots: 0, min_x: 3, min_y: 0, width: 16, height: 16, expansions: -1 },
+        { id: 'c', name: null, position: 2, lots: 0, min_x: -5, min_y: 0, width: null as unknown as number, height: 16 },
+      ],
+      city_id: 'a',
+    };
+    const s = applyServerState(initialData('2026-11-17'), grown, '2026-11-17');
+    expect(s.cities.map((c) => [c.bounds, c.expansions])).toEqual([
+      [{ x: -5, y: -10, w: 21, h: 26 }, 3],
+      [{ x: 0, y: 0, w: 16, h: 16 }, 0],
+      [{ x: 0, y: 0, w: 16, h: 16 }, 0],
+    ]);
+  });
+
   it('leaves the city fields alone when an older server sends none', () => {
-    const local = { ...initialData('2026-11-17'), cities: [{ id: 'a', name: null, position: 0, lots: 0 }], activeCityId: 'a' };
+    const local = { ...initialData('2026-11-17'), cities: [{ id: 'a', name: null, position: 0, lots: 0, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 }], activeCityId: 'a' };
     const s = applyServerState(local, server, '2026-11-17');
     expect(s.activeCityId).toBe('a');
     expect(s.cities).toHaveLength(1);

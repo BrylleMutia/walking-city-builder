@@ -26,7 +26,7 @@ import { RARITY_COLOR } from '../../data/rarity';
 import type { ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
 import { depthOrder } from '../../logic/depthOrder';
-import { GRID_SIZE, occupancy, pathMask, type Placed } from '../../state/gameLogic';
+import { START_GRID, occupancy, pathMask, type Placed } from '../../state/gameLogic';
 import { SPRING } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { project, shade, type Shape } from '../items/iso';
@@ -59,7 +59,7 @@ const SOIL = '#C79B6B';
  * lawn's full width; a bit less keeps a margin clear of the map controls):
  * plan point (X, Y) lands at centre + K·(X − N/2, Y − N/2).
  */
-const N = GRID_SIZE * TILE;
+const N = START_GRID * TILE;
 const TOP_ZOOM = 1.3;
 const K = Math.SQRT2 * C * TOP_ZOOM;
 const TOKEN = TILE * K - 0.6;
@@ -70,12 +70,12 @@ function toTop(X: number, Y: number): [number, number] {
   return [(X - N / 2) * K, N / 2 + (Y - N / 2) * K];
 }
 
-/** Lot index (y · GRID_SIZE + x) under a top-down canvas point, or -1 off the lawn. */
+/** Lot index (y · START_GRID + x) under a top-down canvas point, or -1 off the lawn. */
 function topCell(lx: number, ly: number): number {
   'worklet';
   const gx = Math.floor((lx / K + N / 2) / TILE);
   const gy = Math.floor(((ly - N / 2) / K + N / 2) / TILE);
-  return gx >= 0 && gy >= 0 && gx < GRID_SIZE && gy < GRID_SIZE ? gy * GRID_SIZE + gx : -1;
+  return gx >= 0 && gy >= 0 && gx < START_GRID && gy < START_GRID ? gy * START_GRID + gx : -1;
 }
 
 export interface CityMapHandle {
@@ -168,8 +168,8 @@ function tokenPath(itemId: ItemId): SkPath {
 function buildGround() {
   let a = '';
   let b = '';
-  for (let x = 0; x < GRID_SIZE; x++) {
-    for (let y = 0; y < GRID_SIZE; y++) {
+  for (let x = 0; x < START_GRID; x++) {
+    for (let y = 0; y < START_GRID; y++) {
       if ((x + y) % 2 === 0) a += diamond(x, y);
       else b += diamond(x, y);
     }
@@ -201,7 +201,7 @@ const Building = memo(function Building({
   dragFrom: SharedValue<number>;
 }) {
   const [ox, oy] = project(x * TILE, y * TILE, 0);
-  const index = y * GRID_SIZE + x;
+  const index = y * START_GRID + x;
   const grow = useSharedValue(0);
   useEffect(() => {
     grow.set(withSpring(1, SPRING.pop));
@@ -261,7 +261,7 @@ const Token = memo(function Token({
   const [w, d] = getItemArt(itemId).size;
   // Pops around the middle of its footprint.
   const [cx, cy] = toTop((x + w / 2) * TILE, (y + d / 2) * TILE);
-  const index = y * GRID_SIZE + x;
+  const index = y * START_GRID + x;
   const pop = useSharedValue(0.9);
   useEffect(() => {
     pop.set(withSpring(1, SPRING.pop));
@@ -282,7 +282,7 @@ const Token = memo(function Token({
 });
 
 /**
- * The player's isometric city: a GRID_SIZE×GRID_SIZE lawn drawn in one Skia canvas, with
+ * The player's isometric city: a START_GRID×START_GRID lawn drawn in one Skia canvas, with
  * camera pan (drag), zoom (pinch or the +/- buttons) and tile taps. The camera
  * lives in shared values and is applied as a Skia transform, so moving around
  * never re-renders React and stays sharp at any zoom.
@@ -332,9 +332,9 @@ export const CityMap = memo(
     const shapeAt = useSharedValue<Record<number, number[]>>({});
     useEffect(() => {
       const occ = occupancy(placed);
-      owner.set(Array.from(occ, (i) => (i < 0 ? -1 : placed[i].y * GRID_SIZE + placed[i].x)));
+      owner.set(Array.from(occ, (i) => (i < 0 ? -1 : placed[i].y * START_GRID + placed[i].x)));
       const shapes: Record<number, number[]> = {};
-      for (const p of placed) shapes[p.y * GRID_SIZE + p.x] = cellsOf(p.itemId).flat();
+      for (const p of placed) shapes[p.y * START_GRID + p.x] = cellsOf(p.itemId).flat();
       shapeAt.set(shapes);
     }, [placed, owner, shapeAt]);
 
@@ -347,13 +347,13 @@ export const CityMap = memo(
       for (let i = 0; i < cells.length; i += 2) {
         const x = ax + cells[i];
         const y = ay + cells[i + 1];
-        if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return 3;
-        const o = owner.value[y * GRID_SIZE + x];
+        if (x < 0 || y < 0 || x >= START_GRID || y >= START_GRID) return 3;
+        const o = owner.value[y * START_GRID + x];
         if (o >= 0 && o !== from) free = false;
       }
       if (free) return 1;
       // Swap: an object with the very same footprint anchored right there.
-      const other = shapeAt.value[ay * GRID_SIZE + ax];
+      const other = shapeAt.value[ay * START_GRID + ax];
       if (other && other.length === cells.length && other.every((v, i) => v === cells[i])) return 2;
       return 3;
     };
@@ -369,13 +369,13 @@ export const CityMap = memo(
 
     // Fit the whole lawn (plus room for tall buildings) into the view.
     const fit = useMemo(() => {
-      const worldW = 2 * GRID_SIZE * TILE * C;
-      const worldH = GRID_SIZE * TILE + SLAB + 10;
+      const worldW = 2 * START_GRID * TILE * C;
+      const worldH = START_GRID * TILE + SLAB + 10;
       const unit = size.w > 0 ? Math.min((size.w * 0.94) / worldW, (size.h * 0.86) / worldH) : 1;
       return {
         unit,
         ox: size.w / 2,
-        oy: (size.h - (GRID_SIZE * TILE + SLAB) * unit) / 2 + 4 * unit,
+        oy: (size.h - (START_GRID * TILE + SLAB) * unit) / 2 + 4 * unit,
       };
     }, [size]);
 
@@ -488,10 +488,10 @@ export const CityMap = memo(
         const anchor = lot >= 0 ? owner.value[lot] : -1;
         if (anchor >= 0) {
           dragFrom.set(anchor);
-          grabX.set((lot % GRID_SIZE) - (anchor % GRID_SIZE));
-          grabY.set(Math.floor(lot / GRID_SIZE) - Math.floor(anchor / GRID_SIZE));
-          hoverX.set(anchor % GRID_SIZE);
-          hoverY.set(Math.floor(anchor / GRID_SIZE));
+          grabX.set((lot % START_GRID) - (anchor % START_GRID));
+          grabY.set(Math.floor(lot / START_GRID) - Math.floor(anchor / START_GRID));
+          hoverX.set(anchor % START_GRID);
+          hoverY.set(Math.floor(anchor / START_GRID));
           hoverState.set(1);
           dragX.set(lx);
           dragY.set(ly);
@@ -521,8 +521,8 @@ export const CityMap = memo(
           return;
         }
         // The held lot follows the finger; the anchor keeps its offset from it.
-        const ax = (lot % GRID_SIZE) - grabX.value;
-        const ay = Math.floor(lot / GRID_SIZE) - grabY.value;
+        const ax = (lot % START_GRID) - grabX.value;
+        const ay = Math.floor(lot / START_GRID) - grabY.value;
         if (ax !== hoverX.value || ay !== hoverY.value || hoverState.value === 0) {
           hoverX.set(ax);
           hoverY.set(ay);
@@ -535,7 +535,7 @@ export const CityMap = memo(
         if (dragFrom.value < 0) return;
         const from = dragFrom.value;
         const ok = !e.canceled && (hoverState.value === 1 || hoverState.value === 2);
-        const to = ok ? hoverY.value * GRID_SIZE + hoverX.value : -1;
+        const to = ok ? hoverY.value * START_GRID + hoverX.value : -1;
         dragFrom.set(-1);
         lift.set(withSpring(0, SPRING.settle));
         scheduleOnRN(endDrag, from, to);
@@ -545,7 +545,7 @@ export const CityMap = memo(
     const gesture = useCompetingGestures(drag, tap, useSimultaneousGestures(pan, pinch));
 
     function beginDrag(lot: number) {
-      const item = placed.find((p) => p.y * GRID_SIZE + p.x === lot);
+      const item = placed.find((p) => p.y * START_GRID + p.x === lot);
       if (!item) return;
       haptic.medium();
       setDragItem(item.itemId);
@@ -558,7 +558,7 @@ export const CityMap = memo(
         return;
       }
       if (to === from) return;
-      onMove(from % GRID_SIZE, Math.floor(from / GRID_SIZE), to % GRID_SIZE, Math.floor(to / GRID_SIZE));
+      onMove(from % START_GRID, Math.floor(from / START_GRID), to % START_GRID, Math.floor(to / START_GRID));
     }
 
     // Buildings are tall, so a tap on a roof should hit that building rather
@@ -566,7 +566,7 @@ export const CityMap = memo(
     function resolveTap(lx: number, ly: number, topView: boolean) {
       if (topView) {
         const lot = topCell(lx, ly);
-        onTileTap(lot < 0 ? -1 : lot % GRID_SIZE, lot < 0 ? -1 : Math.floor(lot / GRID_SIZE));
+        onTileTap(lot < 0 ? -1 : lot % START_GRID, lot < 0 ? -1 : Math.floor(lot / START_GRID));
         return;
       }
       // The ground point under the tap; lifting the tap by z moves it +z on both plan axes.
@@ -588,7 +588,7 @@ export const CityMap = memo(
       }
       const gx = Math.floor(X / TILE);
       const gy = Math.floor(Y / TILE);
-      const inside = gx >= 0 && gy >= 0 && gx < GRID_SIZE && gy < GRID_SIZE;
+      const inside = gx >= 0 && gy >= 0 && gx < START_GRID && gy < START_GRID;
       onTileTap(inside ? gx : -1, inside ? gy : -1);
     }
 

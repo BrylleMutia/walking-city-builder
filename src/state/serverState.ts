@@ -3,7 +3,7 @@ import { getItem } from '../data/items';
 import type { Rarity } from '../data/rarity';
 import type { ItemId } from '../data/sets/types';
 import type { PackCard } from '../logic/openPack';
-import type { CitySummary, GameData, Owned, Placed } from './gameLogic';
+import { boundsFrom, type CitySummary, type GameData, type Owned, type Placed } from './gameLogic';
 import type { ServerNotice } from './notifications';
 
 /** Shape of `get_my_state()` from the database. */
@@ -26,12 +26,25 @@ export interface ServerState {
   /** The tiles of one city: `city_id` (the requested one, or the first city). */
   city: { x: number; y: number; item_id: string }[];
   /** The player's cities. Servers from before multi_city don't send these three. */
-  cities?: { id: string; name: string | null; position: number; lots: number }[];
+  cities?: ServerCity[];
   city_id?: string | null;
   /** item id → copies placed across every city (the shared pool). */
   placed?: Record<string, number>;
   /** Newest 50, newest first. Servers from before the `notifications` migration don't send it. */
   notifications?: ServerNotice[];
+}
+
+/** One city as `get_my_state` and `create_city` send it. The lawn fields came with `city_expansion`. */
+export interface ServerCity {
+  id: string;
+  name: string | null;
+  position: number;
+  lots: number;
+  min_x?: number;
+  min_y?: number;
+  width?: number;
+  height?: number;
+  expansions?: number;
 }
 
 /** One card as returned by `buy_pack()`. */
@@ -80,12 +93,7 @@ export function applyServerState<T extends GameData>(
 
   const city = toPlaced(server.city);
 
-  const cities: CitySummary[] = (server.cities ?? []).map((c) => ({
-    id: c.id,
-    name: c.name ?? null,
-    position: c.position,
-    lots: c.lots,
-  }));
+  const cities = (server.cities ?? []).map((c) => toCitySummary(c));
   // What stands in the other cities: every placed copy minus this city's own.
   const placedElsewhere: Partial<Record<ItemId, number>> = {};
   if (server.placed) {
@@ -119,6 +127,19 @@ export function applyServerState<T extends GameData>(
           packsOpened: p.packs_opened,
         }
       : {}),
+  };
+}
+
+/** A city from the server; a lawn it doesn't send (older servers) or that makes no sense reads as a new city's. */
+export function toCitySummary(c: ServerCity): CitySummary {
+  const expansions = Number.isInteger(c.expansions) && (c.expansions as number) >= 0 ? (c.expansions as number) : 0;
+  return {
+    id: c.id,
+    name: c.name ?? null,
+    position: c.position,
+    lots: c.lots,
+    bounds: boundsFrom(c.min_x, c.min_y, c.width, c.height),
+    expansions,
   };
 }
 

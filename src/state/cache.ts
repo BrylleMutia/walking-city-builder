@@ -4,7 +4,11 @@ import type { ItemId } from '../data/sets/types';
 import {
   CITY_NAME_MAX,
   EMPTY_HAUL,
-  GRID_SIZE,
+  LOT_MAX,
+  LOT_MIN,
+  START_BOUNDS,
+  boundsFrom,
+  boundsOf,
   fitCity,
   initialData,
   type CityOp,
@@ -28,7 +32,7 @@ import { sanitizePlayerStats, type PlayerStats } from './statsState';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 13;
+export const CACHE_VERSION = 14;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -104,9 +108,14 @@ function sanitizeNotify(v: unknown): NotifySettings {
   };
 }
 
+/**
+ * Any lot the server could hold (`city_tiles`' range), not just a 16×16 lawn:
+ * cities grow into negative lots. Each city's own lawn is checked by `fitCity`;
+ * queued ops are checked again when they replay.
+ */
 const onGrid = (x: unknown, y: unknown): boolean =>
-  Number.isInteger(x) && Number.isInteger(y) && (x as number) >= 0 && (y as number) >= 0 &&
-  (x as number) < GRID_SIZE && (y as number) < GRID_SIZE;
+  Number.isInteger(x) && Number.isInteger(y) && (x as number) >= LOT_MIN && (y as number) >= LOT_MIN &&
+  (x as number) <= LOT_MAX && (y as number) <= LOT_MAX;
 
 /**
  * Field-by-field copy of a cache into the current shape. Anything missing, of
@@ -144,7 +153,16 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     for (const c of r.cities) {
       if (!isObj(c) || !isId(c.id) || cities.some((k) => k.id === c.id)) continue;
       const cityName = typeof c.name === 'string' && c.name.trim().length >= 1 && c.name.length <= CITY_NAME_MAX ? c.name : null;
-      cities.push({ id: c.id, name: cityName, position: count(c.position, cities.length), lots: count(c.lots, 0) });
+      // Caches from before city_expansion (v13) have no lawn: every city was 16×16 then.
+      const b = isObj(c.bounds) ? c.bounds : {};
+      cities.push({
+        id: c.id,
+        name: cityName,
+        position: count(c.position, cities.length),
+        lots: count(c.lots, 0),
+        bounds: boundsFrom(b.x, b.y, b.w, b.h),
+        expansions: count(c.expansions, 0),
+      });
     }
   }
   const knownCity = (id: unknown): id is string => isId(id) && cities.some((c) => c.id === id);
@@ -158,7 +176,9 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
   const cityTiles: Record<string, Placed[]> = {};
   if (isObj(r.cityTiles)) {
     for (const [id, list] of Object.entries(r.cityTiles)) {
-      if (knownCity(id) && id !== activeCityId) cityTiles[id] = fitCity(tiles(list));
+      if (knownCity(id) && id !== activeCityId) {
+        cityTiles[id] = fitCity(tiles(list), cities.find((c) => c.id === id)?.bounds ?? START_BOUNDS);
+      }
     }
   }
 
@@ -194,8 +214,9 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     collection,
     // Every object must fit its footprint (a cache from before items covered
     // several lots may overlap): later ones that don't go back to the inventory,
-    // like the server's `item_footprints` migration did.
-    city: fitCity(city),
+    // like the server's `item_footprints` migration did;
+    // and each object must stand on its own city's lawn.
+    city: fitCity(city, boundsOf({ cities, activeCityId })),
     cities,
     activeCityId,
     placedElsewhere,
@@ -300,6 +321,10 @@ export function toCache(s: CachedData): CachedData {
  * - 13: all-time stats (server function `get_my_stats`, #62): adds
  *   `allTimeStats`, null until the stats page first loads it. Nothing older to
  *   convert; sanitize fills it in (and reads a broken one as null).
+ * - 14: city expansion (server migration `city_expansion`, #97): every cached
+ *   city gets `bounds` (its own lawn; 16×16 at 0,0 for the v13 cities, which
+ *   is what they all were) and `expansions` (0), and tiles and queued ops may
+ *   sit on negative lots. Sanitize fills it in.
  *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {

@@ -1,5 +1,5 @@
 import { backendConfigured, supabase } from '../lib/supabase';
-import type { ServerCard, ServerState } from './serverState';
+import type { ServerCard, ServerCity, ServerState } from './serverState';
 import { toPlayerStats, type PlayerStats } from './statsState';
 
 /**
@@ -239,8 +239,6 @@ export function removeItem(cityId: CityId, x: number, y: number) {
     supabase.rpc('remove_item', { p_city_id: cityId as string, p_x: x, p_y: y }),
   );
 }
-
-type ServerCity = NonNullable<ServerState['cities']>[number];
 
 /** A new, empty city. The server charges (number of cities) × 1,000 Wood. */
 export function createCity(name: string | null) {
