@@ -175,7 +175,9 @@ npm run lint                 # eslint . (use this; `npx expo lint` fails its ESL
 npm test                     # jest unit tests
 npx expo-doctor              # dependency/config diagnosis
 npm run e2e                  # full Maestro suite on the emulator (times in §7) — see Testing policy
-npm run e2e -- -Flow 02-steps.yaml   # one flow
+npm run e2e -- -Flow 02-steps.yaml   # one flow (or a list: -Flow 03-buy-and-open,09-all-packs)
+npm run e2e:changed                  # only the flows this branch's changes need (add -- -DryRun to just print them)
+npm run e2e:smoke                    # quick core flows 00-04 (-Tags <tag,...> for any tag)
 npm run e2e:emulator [-- -ColdBoot]  # boot the emulator
 npm run e2e:shot -- -Name foo        # screenshot the emulator → e2e-artifacts/shots/foo.png
 npx expo start --dev-client --tunnel # dev server for the Android dev build on the phone (8081)
@@ -362,12 +364,16 @@ The visual language follows a travel-app reference: **mint background, white rou
 
 1. Always: `npm run typecheck` and `npm run lint`.
 2. Logic changes: `npm test` (add/extend a unit test in the matching `*.test.ts`).
-3. UI/animation change: run **one** relevant Maestro flow (`npm run e2e -- -Flow <flow>.yaml`) or just take a screenshot of the affected screen (`npm run e2e:shot`) and look at it.
-4. **Full `npm run e2e` only** for potentially app-breaking changes (navigation/routing, store shape or persistence, root layout, dependency/config changes, gesture-zone changes on the pack) — **or when the user asks.**
+3. UI/animation change: run only the flows it needs, smallest tier first (dry-run first with `-DryRun` to see the pick and estimate):
+   - **One flow** (or a list): `npm run e2e -- -Flow 03-buy-and-open,09-all-packs`, 20 s–3 min per flow. Or just take a screenshot of the affected screen (`npm run e2e:shot`) and look at it.
+   - **Changed:** `npm run e2e:changed` maps the branch's changed files (`git diff origin/main...HEAD` + uncommitted + untracked) to flow tags through `scripts/e2e/flow-map.psd1`. It prints each file's rule and each chosen flow's reasons; e.g. `PackSession.tsx` alone → `03` + `09`, ~4 min. This is the default check before a PR.
+   - **Smoke:** `npm run e2e:smoke` (`-Smoke` = `-Tags smoke`, flows `00`–`04`), ~4–5 min (4 min 51 s measured 2026-12-06, incl. a cold start in `00`), for shared code or a quick sanity check. `-Tags pack,city` runs every flow with any of those tags.
+   - When a `motion` flow (`03`, `12`) is picked, the runner prints a hint: after an animation change, run those again with `-FullMotion`.
+4. **Full `npm run e2e` only** (~18 min) for potentially app-breaking changes (navigation/routing, store shape or persistence, root layout, dependency/config changes, gesture-zone changes on the pack) — **or when the user asks.** `-Changed` picks the full suite by itself when such files changed (`ALL` rules in `flow-map.psd1`).
 
 If the user says stop, stop the run immediately and make sure no Maestro/runner processes are left.
 
-**Before running any tests, state the estimated runtime of what you're about to run (per flow and total); while a run is going, say how far along it is against that estimate; afterwards report the actual time.** Applies to e2e flows, the full suite, `npm test`, typecheck and lint. Use the table below; when a time is off by a lot, update the table.
+**Before running any tests, state the estimated runtime of what you're about to run (per flow and total); while a run is going, say how far along it is against that estimate; afterwards report the actual time.** Applies to e2e flows, the full suite, `npm test`, typecheck and lint. `run.ps1` prints the e2e estimate itself before it starts: each flow's median over its last 5 passing runs in `e2e-artifacts/*/report.xml`, else the table below. After the run it prints the actual time next to each estimate. When a time is off by a lot, update the table **and** `Seconds` in `scripts/e2e/flow-map.psd1` (move `HistorySince` forward when flows change a lot).
 
 ### How long it takes (measured)
 Measured on the `Pixel_10_Pro` emulator, Maestro 2.12.1, with `run.ps1`'s default reduced motion (2026-12-05, #72). Each `npm run e2e` call adds ~20 s of setup, plus ~1 min when it has to restart Expo Go (first run after a `-FullMotion` run or the other way round, after another worktree's run, or after the app was restarted by hand). A flow run alone sets up its own state (a reset, Wood, a pack, a building), so it takes longer than in the suite, where it mostly finds that state left by the flow before it.
