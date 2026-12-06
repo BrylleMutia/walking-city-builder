@@ -17,7 +17,6 @@ import { haptic } from '../lib/haptics';
 import { cityErrorMessage } from '../state/messages';
 import {
   CITY_NAME_MAX,
-  START_GRID,
   MAX_CITIES,
   activeCityOf,
   cityDisplayName,
@@ -155,7 +154,7 @@ export default function CitiesSheet() {
               <Tap onPress={() => pick(c.id)} testID={`city-row-${i}`} haptics="tick" accessibilityLabel={`${name}, ${lots} lots built`}>
                 <Card className={`p-2.5 flex-row items-center border-2 ${isActive ? 'border-primary' : 'border-card'}`}>
                   <View className="rounded-tile bg-mint-soft items-center justify-center" style={{ width: MAP_W + 8, height: MAP_H + 8 }}>
-                    <MiniMap placed={tiles} width={MAP_W} height={MAP_H} />
+                    <MiniMap placed={tiles} bounds={c.bounds} width={MAP_W} height={MAP_H} />
                   </View>
                   <View className="flex-1 ml-3">
                     {editing === c.id ? (
@@ -182,7 +181,7 @@ export default function CitiesSheet() {
                       </AppText>
                     )}
                     <AppText tone="soft" className="text-xs mt-0.5">
-                      {`${lots} of ${START_GRID * START_GRID} lots built`}
+                      {`${lots} of ${c.bounds.w * c.bounds.h} lots built`}
                     </AppText>
                     {(isActive || (lots > 0 && !editing)) && (
                       <View className="flex-row items-center mt-1">
@@ -198,7 +197,7 @@ export default function CitiesSheet() {
                             bottom line so a tap on the middle of the row still switches city. */}
                         {lots > 0 && !editing && (
                           <Tap
-                            onPress={() => setClearing({ id: c.id, name, lots, tiles })}
+                            onPress={() => setClearing({ id: c.id, name, lots, tiles, bounds: c.bounds })}
                             haptics="tick"
                             hitSlop={6}
                             accessibilityLabel={`Clear ${name}`}

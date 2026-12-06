@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import type { Placed } from '../../state/gameLogic';
+import type { Bounds, Placed } from '../../state/gameLogic';
 import { fadeIn, popIn } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { AppText } from '../ui/AppText';
@@ -18,6 +18,8 @@ export interface ClearCityTarget {
   lots: number;
   /** Its tiles for the preview; null while this phone hasn't seen them. */
   tiles: readonly Placed[] | null;
+  /** Its lawn, for the preview. */
+  bounds: Bounds;
 }
 
 /**
@@ -51,7 +53,7 @@ export function ClearCityModal({
                 className="rounded-tile bg-mint-soft items-center justify-center"
                 style={{ width: MAP_W + 16, height: MAP_H + 16 }}
               >
-                <MiniMap placed={target.tiles} width={MAP_W} height={MAP_H} />
+                <MiniMap placed={target.tiles} bounds={target.bounds} width={MAP_W} height={MAP_H} />
               </View>
               <AppText weight="heavy" className="text-2xl text-center mt-5" numberOfLines={2}>
                 {`Clear ${target.name}?`}
