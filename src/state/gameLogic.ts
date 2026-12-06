@@ -24,7 +24,21 @@ export interface CitySummary {
   position: number;
   /** Lots covered, as the server last counted them (the active city's live count comes from `city`). */
   lots: number;
+  /** The city's own lawn (it grows with `expand_city`; coordinates never move). */
+  bounds: Bounds;
+  /** Strips bought so far: the next one costs `expandPrice`. */
+  expansions: number;
 }
+
+/** A rectangle of lots: `x`, `y` is its top-left lot (negative after growing north or west). */
+export interface Bounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type CitySide = 'north' | 'east' | 'south' | 'west';
 
 export interface GameData {
   /** Local calendar day the `stepsToday` counter belongs to, e.g. 2026-11-16. */
@@ -64,8 +78,18 @@ export interface GameData {
   packsOpened: number;
 }
 
-/** Must match the server's `game_config.grid_size` (place_item's bounds check). */
-export const GRID_SIZE = 16;
+/** The size of a new city: must match the server's `game_config.grid_size`. */
+export const START_GRID = 16;
+export const START_BOUNDS: Readonly<Bounds> = Object.freeze({ x: 0, y: 0, w: START_GRID, h: START_GRID });
+/** Must match the server's `game_config.expand_lots`: how deep one bought strip is. */
+export const EXPAND_LOTS = 5;
+/** Must match the server's `game_config.expand_price_step`: the Nth strip of a city costs N × this. */
+export const EXPAND_PRICE_STEP = 500;
+/** Must match the server's `game_config.max_city_size`: no axis grows past it. */
+export const MAX_CITY_SIZE = 26;
+/** The lots `city_tiles` accepts on the server (`x`, `y` between these). */
+export const LOT_MIN = -32;
+export const LOT_MAX = 63;
 /** Must match the server's `game_config.city_price_step`: the Nth city costs (N − 1) × this. */
 export const CITY_PRICE_STEP = 1000;
 /** Must match the server's `game_config.max_cities`. */
@@ -279,6 +303,59 @@ export function cleanCityName(raw: string): string | null {
   return name;
 }
 
+const isInt = (v: unknown): v is number => Number.isInteger(v);
+
+/**
+ * A city's lawn from loose values (server JSON, a cache), with the same shape
+ * checks as the server's `cities` table: every lot inside `LOT_MIN..LOT_MAX`,
+ * the corner never right or below the starting one. Anything else reads as a
+ * new city's lawn until the next sync corrects it.
+ */
+export function boundsFrom(x: unknown, y: unknown, w: unknown, h: unknown): Bounds {
+  if (!isInt(x) || !isInt(y) || !isInt(w) || !isInt(h)) return { ...START_BOUNDS };
+  const ok = (min: number, size: number) => min >= LOT_MIN && min <= 0 && size >= 1 && min + size <= LOT_MAX + 1;
+  return ok(x, w) && ok(y, h) ? { x, y, w, h } : { ...START_BOUNDS };
+}
+
+/** The active city's lawn; a new city's before the first sync. */
+export function boundsOf(s: Partial<Pick<GameData, 'cities' | 'activeCityId'>>): Bounds {
+  const cities = s.cities ?? [];
+  const id = activeCityOf({ cities, activeCityId: s.activeCityId ?? null });
+  return cities.find((c) => c.id === id)?.bounds ?? START_BOUNDS;
+}
+
+export const inBounds = (b: Bounds, x: number, y: number) =>
+  isInt(x) && isInt(y) && x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+
+/** Row-major index of lot (x, y) inside `b` (only meaningful when `inBounds`). */
+export const lotIndex = (b: Bounds, x: number, y: number) => (y - b.y) * b.w + (x - b.x);
+
+/** The lot at row-major index `i` inside `b`. */
+export const lotXY = (b: Bounds, i: number): [x: number, y: number] => [b.x + (i % b.w), b.y + Math.floor(i / b.w)];
+
+/** Wood the city's next strip of land costs (same as the server's `expand_city`). */
+export const expandPrice = (city: Pick<CitySummary, 'expansions'>) => (Math.max(0, city.expansions) + 1) * EXPAND_PRICE_STEP;
+
+/** The lawn after buying a strip on `side`: north and west grow into lower coordinates. */
+export function expandedBounds(b: Bounds, side: CitySide): Bounds {
+  switch (side) {
+    case 'north':
+      return { ...b, y: b.y - EXPAND_LOTS, h: b.h + EXPAND_LOTS };
+    case 'south':
+      return { ...b, h: b.h + EXPAND_LOTS };
+    case 'west':
+      return { ...b, x: b.x - EXPAND_LOTS, w: b.w + EXPAND_LOTS };
+    case 'east':
+      return { ...b, w: b.w + EXPAND_LOTS };
+  }
+}
+
+/** Whether a strip on `side` stays within `MAX_CITY_SIZE` (the server's `max_size` check). */
+export function canExpand(city: Pick<CitySummary, 'bounds'>, side: CitySide): boolean {
+  const size = side === 'east' || side === 'west' ? city.bounds.w : city.bounds.h;
+  return size + EXPAND_LOTS <= MAX_CITY_SIZE;
+}
+
 /** Lots a set of objects covers (multi-lot buildings count every lot). */
 export const lotsCovered = (city: readonly Placed[]) => city.reduce((n, p) => n + cellsOf(p.itemId).length, 0);
 
@@ -319,25 +396,30 @@ export function tileAt(s: Pick<GameData, 'city'>, x: number, y: number): Placed 
   return s.city.find((p) => p.x === x && p.y === y);
 }
 
-const onGrid = (x: number, y: number) =>
-  Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < GRID_SIZE && y < GRID_SIZE;
+/**
+ * A city's objects plus, when known, which city they stand in: the rules then
+ * use that city's lawn (`boundsOf`). Without `cities` they use a new city's.
+ */
+export type CityScope = Pick<GameData, 'city'> & Partial<Pick<GameData, 'cities' | 'activeCityId'>>;
 
-/** Lot index → index in `city` of the object covering it, or -1. */
-export function occupancy(city: readonly Placed[]): Int16Array {
-  const lots = new Int16Array(GRID_SIZE * GRID_SIZE).fill(-1);
+/** Lot index (`lotIndex` inside `b`) → index in `city` of the object covering it, or -1. */
+export function occupancy(city: readonly Placed[], b: Bounds = START_BOUNDS): Int16Array {
+  const lots = new Int16Array(b.w * b.h).fill(-1);
   city.forEach((p, i) => {
     for (const [dx, dy] of cellsOf(p.itemId)) {
       const x = p.x + dx;
       const y = p.y + dy;
-      if (onGrid(x, y)) lots[y * GRID_SIZE + x] = i;
+      if (inBounds(b, x, y)) lots[lotIndex(b, x, y)] = i;
     }
   });
   return lots;
 }
 
-/** The object covering lot (x, y), whichever of its cells that is. */
+/**
+ * The object covering lot (x, y), whichever of its cells that is. No bounds
+ * check: objects only ever stand on the lawn, so this works on any city's lots.
+ */
 export function objectAt(s: Pick<GameData, 'city'>, x: number, y: number): Placed | undefined {
-  if (!onGrid(x, y)) return undefined;
   for (const p of s.city) {
     for (const [dx, dy] of cellsOf(p.itemId)) {
       if (p.x + dx === x && p.y + dy === y) return p;
@@ -351,20 +433,31 @@ export function objectAt(s: Pick<GameData, 'city'>, x: number, y: number): Place
  * another object. `ignore` objects don't count (the ones being moved).
  */
 export function fits(
-  s: Pick<GameData, 'city'>,
+  s: CityScope,
   itemId: ItemId,
   x: number,
   y: number,
   ignore: readonly Placed[] = [],
 ): boolean {
+  return fitsIn(s.city, boundsOf(s), itemId, x, y, ignore);
+}
+
+function fitsIn(
+  city: readonly Placed[],
+  b: Bounds,
+  itemId: ItemId,
+  x: number,
+  y: number,
+  ignore: readonly Placed[],
+): boolean {
   if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
-  const lots = occupancy(s.city);
+  const lots = occupancy(city, b);
   for (const [dx, dy] of cellsOf(itemId)) {
     const cx = x + dx;
     const cy = y + dy;
-    if (!onGrid(cx, cy)) return false;
-    const owner = lots[cy * GRID_SIZE + cx];
-    if (owner >= 0 && !ignore.includes(s.city[owner])) return false;
+    if (!inBounds(b, cx, cy)) return false;
+    const owner = lots[lotIndex(b, cx, cy)];
+    if (owner >= 0 && !ignore.includes(city[owner])) return false;
   }
   return true;
 }
@@ -393,7 +486,7 @@ export function removeAt<T extends GameData>(s: T, x: number, y: number): T | nu
  * source, both are the same lot, or neither works.
  */
 export function moveItem<T extends GameData>(s: T, fx: number, fy: number, tx: number, ty: number): T | null {
-  if (!onGrid(tx, ty) || (fx === tx && fy === ty)) return null;
+  if (!inBounds(boundsOf(s), tx, ty) || (fx === tx && fy === ty)) return null;
   const from = tileAt(s, fx, fy);
   if (!from) return null;
   if (fits(s, from.itemId, tx, ty, [from])) {
@@ -414,12 +507,13 @@ export function moveItem<T extends GameData>(s: T, fx: number, fy: number, tx: n
 /**
  * Keeps the objects that fit, in order, dropping any that would leave the lawn
  * or cover an earlier one (they return to the inventory: "available" is owned
- * minus placed). For cities laid out before items had real footprints.
+ * minus placed). For cities laid out before items had real footprints, and
+ * caches that may not match their city's lawn.
  */
-export function fitCity(city: readonly Placed[]): Placed[] {
+export function fitCity(city: readonly Placed[], b: Bounds = START_BOUNDS): Placed[] {
   const kept: Placed[] = [];
   for (const p of city) {
-    if (fits({ city: kept }, p.itemId, p.x, p.y)) kept.push(p);
+    if (fitsIn(kept, b, p.itemId, p.x, p.y, [])) kept.push(p);
   }
   return kept;
 }

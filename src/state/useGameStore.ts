@@ -19,7 +19,7 @@ import { BackendError, type BackendReason } from './backend';
 import { CACHE_VERSION, migrateCache, sanitizeCache, toCache } from './cache';
 import * as G from './gameLogic';
 import { markRead, mergeServerNotices, type Notice } from './notifications';
-import { applyServerState, toPackCards, toPlaced, type ServerState } from './serverState';
+import { applyServerState, toCitySummary, toPackCards, toPlaced, type ServerState } from './serverState';
 import { requestReschedule } from './reminderSync';
 import { resyncSteps } from './stepResync';
 import type { PlayerStats } from './statsState';
@@ -901,7 +901,7 @@ export const useGameStore = create<GameStore>()(
           try {
             const res = await api.createCity(name);
             localGen++;
-            const city: G.CitySummary = { id: res.city.id, name: res.city.name, position: res.city.position, lots: 0 };
+            const city: G.CitySummary = { ...toCitySummary(res.city), lots: 0 };
             set((cur) => ({ balance: res.balance, cities: [...cur.cities.filter((c) => c.id !== city.id), city] }));
             get().switchCity(city.id);
             return { ok: true };

@@ -17,7 +17,7 @@ import { haptic } from '../lib/haptics';
 import { cityErrorMessage } from '../state/messages';
 import {
   CITY_NAME_MAX,
-  GRID_SIZE,
+  START_GRID,
   MAX_CITIES,
   activeCityOf,
   cityDisplayName,
@@ -182,7 +182,7 @@ export default function CitiesSheet() {
                       </AppText>
                     )}
                     <AppText tone="soft" className="text-xs mt-0.5">
-                      {`${lots} of ${GRID_SIZE * GRID_SIZE} lots built`}
+                      {`${lots} of ${START_GRID * START_GRID} lots built`}
                     </AppText>
                     {(isActive || (lots > 0 && !editing)) && (
                       <View className="flex-row items-center mt-1">

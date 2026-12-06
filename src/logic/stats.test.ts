@@ -149,8 +149,8 @@ describe('collectionStats', () => {
     expect(collectionStats(s, PLAYABLE_SETS)).toMatchObject({ cities: 1, lots: 5 });
 
     s.cities = [
-      { id: 'a', name: null, position: 0, lots: 1 }, // stale: the live count wins
-      { id: 'b', name: 'Harbor', position: 1, lots: 9 },
+      { id: 'a', name: null, position: 0, lots: 1, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 }, // stale: the live count wins
+      { id: 'b', name: 'Harbor', position: 1, lots: 9, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 },
     ];
     s.activeCityId = 'a';
     expect(collectionStats(s, PLAYABLE_SETS)).toMatchObject({ cities: 2, lots: 14 });

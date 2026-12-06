@@ -17,7 +17,7 @@ import { ALL_ITEMS, footprintLabel } from '../../data/items';
 import { RARITY_COLOR, RARITY_LABEL } from '../../data/rarity';
 import type { ItemDef, ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
-import { GRID_SIZE, activeCityOf, available, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
+import { START_GRID, activeCityOf, available, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { LAYOUT, riseIn } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
@@ -222,7 +222,7 @@ export default function CityScreen() {
           </Tap>
           <Meta
             icon="grid"
-            label={`${lotsBuilt} of ${GRID_SIZE * GRID_SIZE} lots built`}
+            label={`${lotsBuilt} of ${START_GRID * START_GRID} lots built`}
           />
         </View>
       </View>
