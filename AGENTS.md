@@ -124,6 +124,9 @@ Anthropic's `frontend-design` skill (one `SKILL.md`, no hooks or MCP): guidance 
 - **Write a brief, then issues.** For each reference: what happens, what Stridewood takes (naming our pieces: `motion.ts` springs, `tokens.json` colours, `AnimatedCounter`, `ChipBurst`, the Skia mascot), and what to leave out. Credit the creator and link the design's `source_url` (the original post), never the mirror. Example: the streak and goal board of 2026-11-30 became issues #18–#28.
 - **DESIGN.md and §5 still win.** Most references are dark mode, 3D renders or frosted glass. Take timing, staging and ideas, never palettes, fonts or styles. Then design with `frontend-design`'s critique loop and review with `ui-ux-pro-max`, as above.
 
+### Deslop (project skill, `.claude/skills/deslop`)
+Cleans the AI slop a branch added (what-comments, needless defensive code, `any` casts, deep nesting, leftovers) and fixes small breaks of §5 conventions, before `gh-pull`. Adapted from Cursor's `deslop` (MIT, credited in the file). It lists what to **keep** on purpose: the lazy native `require`s in try/catch, cache and server-data sanitizers, offline queues, credit and spring-exception comments. Update that list when a new deliberate pattern like these lands. Only lines the branch changed; behaviour stays the same. Overlaps with the built-in `/simplify` (general reuse/efficiency cleanup); deslop is the Stridewood-aware pass.
+
 ### User-level web skills (not for this repo)
 Some machines have web-only skills in `~/.claude/skills/` that load in every project. Don't use them here:
 - **`webapp-testing`** (Anthropic, Python Playwright against a local web server): this app has no web build (`react-native-web` isn't installed, so `npm run web` can't render it), and every screen is Skia/gesture-driven, which a DOM-selector script can't see into anyway. Test with the §7 policy instead: Maestro flows and `npm run e2e:shot` on the Android emulator.
