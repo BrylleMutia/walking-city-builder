@@ -17,7 +17,7 @@ import { ALL_ITEMS, footprintLabel } from '../../data/items';
 import { RARITY_COLOR, RARITY_LABEL } from '../../data/rarity';
 import type { ItemDef, ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
-import { START_GRID, activeCityOf, available, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
+import { activeCityOf, available, boundsOf, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { LAYOUT, riseIn } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
@@ -55,6 +55,8 @@ export default function CityScreen() {
   );
   const cityName = useGameStore((s) => cityDisplayName(s.cities, activeCityOf(s), s.displayName));
   const activeCity = useGameStore(activeCityOf);
+  // The same object until the lawn changes (it lives on the city summary).
+  const bounds = useGameStore(boundsOf);
   const removeAt = useGameStore((s) => s.removeAt);
   const hintSeen = useGameStore((s) => s.cityHintSeen);
   const markCityHintSeen = useGameStore((s) => s.markCityHintSeen);
@@ -115,11 +117,12 @@ export default function CityScreen() {
   const tileBuilding = selectedTile ? tileAt(state, selectedTile.x, selectedTile.y) : undefined;
 
   const onTileTap = useCallback(
-    (x: number, y: number) => {
-      if (x < 0) {
+    (lot: { x: number; y: number } | null) => {
+      if (!lot) {
         setSel(null);
         return;
       }
+      const { x, y } = lot;
       const s = useGameStore.getState();
       if (sel?.kind === 'moving') {
         if (x === sel.x && y === sel.y) {
@@ -222,7 +225,7 @@ export default function CityScreen() {
           </Tap>
           <Meta
             icon="grid"
-            label={`${lotsBuilt} of ${START_GRID * START_GRID} lots built`}
+            label={`${lotsBuilt} of ${bounds.w * bounds.h} lots built`}
           />
         </View>
       </View>
@@ -232,6 +235,7 @@ export default function CityScreen() {
         <CityMap
           ref={map}
           placed={state.city}
+          bounds={bounds}
           selected={selectedTile}
           view={view}
           onTileTap={onTileTap}
