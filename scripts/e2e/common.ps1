@@ -25,10 +25,115 @@ $env:MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED = 'true'
 # port up to 8099 (Resolve-MetroPort). E2E_METRO_PORT picks one by hand.
 $MetroPorts = 8082..8099
 
+# --- adb with a timeout ---------------------------------------------------
+# A wedged adb server (seen: 'adb devices' never answers) or a frozen emulator
+# makes adb wait forever, which hung whole runs silently. Every adb call goes
+# through Invoke-Adb: it waits for the process to exit (not for its output to
+# end, which a child holding the pipe could delay), then kills it on timeout.
+
+$AdbFixHint = "Restart the adb server with 'adb kill-server' (the next adb call starts it again), or cold-boot the emulator: npm run e2e:emulator -- -ColdBoot"
+
+function ConvertTo-ProcessArg([string]$Arg) {
+  if ($Arg -eq '') { return '""' }
+  if ($Arg -notmatch '[\s"]') { return $Arg }
+  # Windows argv rules: double the backslashes before a quote or the closing quote.
+  $escaped = ($Arg -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1'
+  return '"' + $escaped + '"'
+}
+
+# Runs adb with $AdbArgs. Returns Output (stdout, trimmed), Error (stderr) and
+# ExitCode; a non-zero exit is for the caller to judge. Throws when adb hasn't
+# exited after $TimeoutSec seconds.
+function Invoke-Adb {
+  param(
+    [Parameter(Mandatory)][string[]]$AdbArgs,
+    [int]$TimeoutSec = 15
+  )
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $Adb
+  $psi.Arguments = ($AdbArgs | ForEach-Object { ConvertTo-ProcessArg $_ }) -join ' '
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $proc = [System.Diagnostics.Process]::Start($psi)
+  # Read both pipes at once, so a full stderr can't stall a process writing stdout.
+  $outTask = $proc.StandardOutput.ReadToEndAsync()
+  $errTask = $proc.StandardError.ReadToEndAsync()
+  if (-not $proc.WaitForExit($TimeoutSec * 1000)) {
+    try { $proc.Kill() } catch { }
+    throw "adb $($AdbArgs -join ' ') did not answer within $TimeoutSec s. $AdbFixHint"
+  }
+  # The process has exited; give the readers a moment to drain what is left.
+  [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($outTask, $errTask), 5000)
+  $output = if ($outTask.IsCompleted) { $outTask.Result } else { '' }
+  $errors = if ($errTask.IsCompleted) { $errTask.Result } else { '' }
+  return [pscustomobject]@{ Output = $output.Trim(); Error = $errors.Trim(); ExitCode = $proc.ExitCode }
+}
+
+# Like Invoke-Adb, but throws when adb exits non-zero, and returns the output.
+function Invoke-AdbChecked {
+  param(
+    [Parameter(Mandatory)][string[]]$AdbArgs,
+    [int]$TimeoutSec = 15
+  )
+  $r = Invoke-Adb -AdbArgs $AdbArgs -TimeoutSec $TimeoutSec
+  if ($r.ExitCode -ne 0) {
+    $detail = (@($r.Error, $r.Output) | Where-Object { $_ }) -join ' '
+    throw "adb $($AdbArgs -join ' ') failed (exit $($r.ExitCode)): $detail"
+  }
+  return $r.Output
+}
+
 function Get-EmulatorSerial {
-  $line = & $Adb devices | Select-String -Pattern '^(emulator-\d+)\s+device$' | Select-Object -First 1
+  # A timeout here means the adb server itself is stuck: Invoke-Adb throws.
+  $r = Invoke-Adb -AdbArgs @('devices') -TimeoutSec 20
+  $line = $r.Output -split "`r?`n" | Select-String -Pattern '^(emulator-\d+)\s+device$' | Select-Object -First 1
   if ($line) { return $line.Matches[0].Groups[1].Value }
   return $null
+}
+
+# --- Animation scales (run.ps1's reduced motion) ----------------------------
+$ScaleNames = 'animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'
+
+# Puts back the animation scales saved in $Path (lines 'name=value', 'null' =
+# the setting didn't exist). Removes the file only when every value was written
+# and reads back as saved; otherwise keeps it for the next run and warns.
+# Returns $true when nothing is left to restore.
+function Restore-AnimationScales([string]$Serial, [string]$Path) {
+  if (-not (Test-Path $Path)) { return $true }
+  $failed = @()
+  $saved = @()
+  foreach ($line in Get-Content $Path) {
+    $parts = $line -split '=', 2
+    if ($parts.Count -ne 2) { continue }
+    $name = $parts[0]
+    $value = $parts[1]
+    if ($value -eq '') { $value = 'null' }
+    $saved += [pscustomobject]@{ Name = $name; Value = $value }
+    try {
+      if (-not $Serial) { throw 'no emulator connected' }
+      # 'null' means the setting was never set: delete it rather than writing 0 or 1.
+      $write = if ($value -eq 'null') { @('settings', 'delete', 'global', $name) } else { @('settings', 'put', 'global', $name, $value) }
+      [void](Invoke-AdbChecked -AdbArgs (@('-s', $Serial, 'shell') + $write))
+      # adb shell can exit 0 even when the command on the device didn't run: read it back.
+      $now = Invoke-AdbChecked -AdbArgs @('-s', $Serial, 'shell', 'settings', 'get', 'global', $name)
+      if ($now -ne $value) { throw "reads back '$now'" }
+    } catch {
+      # The adb hint is printed once below, not once per scale.
+      $failed += "$name=$value ($($_.Exception.Message.Replace(" $AdbFixHint", '')))"
+    }
+  }
+  if ($failed.Count) {
+    Write-Warning ("Could not restore the emulator's animation scales; it stays in reduced motion. " +
+      "Kept $Path so the next run restores them. Failed: $($failed -join '; '). $AdbFixHint")
+    $byHand = @($saved | Where-Object { $_.Value -ne 'null' } | ForEach-Object { "adb shell settings put global $($_.Name) $($_.Value)" })
+    if ($byHand.Count) { Write-Warning "To restore by hand: $($byHand -join ' ; ')" }
+    return $false
+  }
+  Remove-Item $Path
+  Write-Host 'Animation scales restored.'
+  return $true
 }
 
 # The project root a running Metro serves, from its /status reply; $null when

@@ -136,8 +136,8 @@ $metroUrl = "exp://localhost:$MetroPort"
 # swipe. The app's ambient loops (breathing arrows, carousel, Skia effects)
 # never stop, so each step idled up to its timeout. They all honour reduced
 # motion, which Android switches on when the animation scales are 0. The old
-# values go to a file first, so a run that gets killed is undone by the next.
-$scaleNames = 'animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'
+# values go to a file first, so a run that gets killed is undone by the next
+# (Restore-AnimationScales in common.ps1 keeps the file until they're back).
 $savedScales = Join-Path $env:TEMP 'stridewood-e2e-motion.txt'
 # Expo Go's pid, the motion mode it started under and the bundle it loaded
 # (Metro URL + checkout), written after each run.
@@ -145,36 +145,26 @@ $appState = Join-Path $env:TEMP 'stridewood-e2e-app.txt'
 $mode = if ($FullMotion) { 'full' } else { 'reduced' }
 function Get-AppStamp([string]$AppPid) { return "$AppPid $mode $metroUrl $ProjectRoot" }
 
-function Get-AdbText([string[]]$AdbArgs) {
-  return (& $Adb -s $serial shell @AdbArgs | Out-String).Trim()
+function Get-AdbText([string[]]$AdbArgs, [int]$TimeoutSec = 15) {
+  return Invoke-AdbChecked -AdbArgs (@('-s', $serial, 'shell') + $AdbArgs) -TimeoutSec $TimeoutSec
 }
 
-function Restore-Scales {
-  if (-not (Test-Path $savedScales)) { return }
-  foreach ($line in Get-Content $savedScales) {
-    $parts = $line -split '=', 2
-    if ($parts.Count -ne 2) { continue }
-    # 'null' means the setting was never set: delete it rather than writing 0 or 1.
-    if ($parts[1] -eq 'null' -or $parts[1] -eq '') {
-      & $Adb -s $serial shell settings delete global $parts[0] | Out-Null
-    } else {
-      & $Adb -s $serial shell settings put global $parts[0] $parts[1] | Out-Null
-    }
-  }
-  Remove-Item $savedScales
-  Write-Host 'Animation scales restored.'
-}
-
-function Get-AppPid { return Get-AdbText @('pidof', 'host.exp.exponent') }
+# pidof exits 1 when the app isn't running: that's an empty answer, not an error.
+function Get-AppPid { return (Invoke-Adb -AdbArgs @('-s', $serial, 'shell', 'pidof', 'host.exp.exponent')).Output }
 
 $code = 1
+$restored = $true
 try {
   # A file left by a killed run holds the real old values: restore them first.
-  Restore-Scales
+  # If that fails the emulator isn't answering properly, and reading the scales
+  # now would save the 0s over the real values.
+  if (-not (Restore-AnimationScales $serial $savedScales)) {
+    throw "The animation scales from an earlier run couldn't be restored (see the warning above). Check the emulator, then run again."
+  }
   if (-not $FullMotion) {
-    $lines = foreach ($name in $scaleNames) { "$name=$(Get-AdbText @('settings', 'get', 'global', $name))" }
+    $lines = foreach ($name in $ScaleNames) { "$name=$(Get-AdbText @('settings', 'get', 'global', $name))" }
     $lines | Set-Content -Encoding ascii $savedScales
-    foreach ($name in $scaleNames) { & $Adb -s $serial shell settings put global $name 0 | Out-Null }
+    foreach ($name in $ScaleNames) { [void](Get-AdbText @('settings', 'put', 'global', $name, '0')) }
     Write-Host 'Reduced motion on (animation scales 0). Use -FullMotion to keep animations.'
   }
 
@@ -195,7 +185,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Restarting Expo Go failed (see cold-start in the artifacts).' }
   }
 
-  & $Adb -s $serial logcat -c
+  [void](Invoke-AdbChecked -AdbArgs @('-s', $serial, 'logcat', '-c'))
   Write-Host "Running Maestro on $serial -> $out"
   & $Maestro --device $serial test @targets @tagArgs `
     -e "METRO_URL=$metroUrl" `
@@ -204,15 +194,26 @@ try {
     --no-ansi
   $code = $LASTEXITCODE
 } finally {
-  $appPid = Get-AppPid
-  if ($appPid) { Get-AppStamp $appPid | Set-Content -Encoding utf8 $appState }
-  elseif (Test-Path $appState) { Remove-Item $appState }
-  Restore-Scales
+  # Nothing here may throw before the scales are restored: an adb call that
+  # times out is reported and skipped.
+  try {
+    $appPid = Get-AppPid
+    if ($appPid) { Get-AppStamp $appPid | Set-Content -Encoding utf8 $appState }
+    elseif (Test-Path $appState) { Remove-Item $appState }
+  } catch {
+    Write-Warning "Couldn't read Expo Go's pid: $($_.Exception.Message)"
+    if (Test-Path $appState) { Remove-Item $appState }
+  }
+  $restored = Restore-AnimationScales $serial $savedScales
 }
 
 # JS errors and native crashes from this run, for debugging.
-& $Adb -s $serial logcat -d -v time 'ReactNativeJS:V' 'ReactNative:W' 'AndroidRuntime:E' '*:S' |
-  Out-File -Encoding utf8 (Join-Path $out 'logcat.txt')
+try {
+  $log = Invoke-Adb -AdbArgs @('-s', $serial, 'logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', '*:S') -TimeoutSec 60
+  $log.Output | Out-File -Encoding utf8 (Join-Path $out 'logcat.txt')
+} catch {
+  Write-Warning "No logcat saved: $($_.Exception.Message)"
+}
 
 $shots = (Get-ChildItem -Path $out -Recurse -Filter *.png | Measure-Object).Count
 $seconds = 0
@@ -229,4 +230,9 @@ Write-Host ''
 Write-Host ('Artifacts: {0} ({1} screenshots, report.xml, logcat.txt); flows took {2:N0} s (estimate ~{3} s)' -f $out, $shots, $seconds, $flowSeconds)
 Write-Host "Total: $(Format-Duration $clock.Elapsed.TotalSeconds) (estimate ~$(Format-Duration $estimateTotal))"
 if ($code -ne 0) { Write-Host 'E2E FAILED' -ForegroundColor Red } else { Write-Host 'E2E PASSED' -ForegroundColor Green }
+if (-not $restored) {
+  # The flows may have passed, but the emulator is left in reduced motion.
+  Write-Host "Animation scales NOT restored: the emulator is still in reduced motion (kept $savedScales for the next run)." -ForegroundColor Red
+  if ($code -eq 0) { $code = 1 }
+}
 exit $code
