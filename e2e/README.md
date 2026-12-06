@@ -13,6 +13,11 @@ Scripted flows drive the real app on the Android Studio emulator: tapping tabs, 
 ```bash
 npm run e2e                                  # whole suite (see "How long it takes")
 npm run e2e -- -Flow 01-tabs.yaml            # one flow (any flow runs alone)
+npm run e2e -- -Flow 03-buy-and-open,09-all-packs   # several flows, in this order
+npm run e2e:changed                          # the flows this branch's changes need (= -Changed)
+npm run e2e:smoke                            # the quick core 00-04 (= -Smoke = -Tags smoke)
+npm run e2e -- -Tags pack,city               # every flow with any of these tags
+npm run e2e -- -Changed -DryRun              # only print what would run, why, and the estimate
 npm run e2e -- -Headless                     # no emulator window
 npm run e2e -- -FullMotion                   # keep the emulator's animations on
 npm run e2e -- -Avd loro-verification-api35  # another emulator
@@ -21,6 +26,33 @@ npm run e2e:shot -- -Name home               # screenshot of whatever is on scre
 ```
 
 `npm run e2e` boots the emulator if needed and starts its own Metro server (local, never tunnel) if it isn't already running, so it doesn't clash with the 8081 server you use for your phone. It then runs the flows and writes everything to `e2e-artifacts/<timestamp>/`. The exit code is non-zero when any flow fails.
+
+### Run only what a change needs
+
+Pick the smallest tier that proves the change; the full suite is for app-breaking changes or when asked.
+
+| Tier | Command | Time (reduced motion) | When |
+|---|---|---|---|
+| One flow | `-Flow <flow>` (or a list) | 20 s–3 min + ~20 s setup | You know which screen changed |
+| Changed | `npm run e2e:changed` | depends on the change, e.g. ~4 min for the pack flows | Default before a PR |
+| Smoke | `npm run e2e:smoke` | ~4–5 min (4 min 51 s on 2026-12-06, incl. a cold start in `00`) | Shared code (UI kit, runner, a migration) or a quick sanity check |
+| Full | `npm run e2e` | ~18 min | Navigation, store/persistence, root layout, dependencies or config; `-Changed` picks it by itself for those |
+
+**`-Changed`** collects the files this branch changed since it left `origin/main` (`git diff origin/main...HEAD`), plus uncommitted and untracked files (`-Base <ref>` compares with another ref). It maps each one to flow tags through [`scripts/e2e/flow-map.psd1`](../scripts/e2e/flow-map.psd1), then prints every file with the rule it matched, and every chosen flow with the files that chose it:
+- The first rule whose glob matches wins (`**` crosses folders, `*` doesn't, `{a,b}` is either).
+- `ALL` runs the full suite: config, dependencies, `_layout.tsx` files, the store and sync, the theme, core kit pieces, `config.yaml`.
+- Unit tests, docs and art sources need no flow. When nothing needs a flow, it says so and runs none.
+- A changed flow selects itself. A changed sub-flow selects every flow that calls it, directly or through another sub-flow, so `shared/ensure-open.yaml` reaches every flow.
+- Add a rule when you add a screen or folder; anything under `src/` that no rule names falls back to `smoke`.
+
+**Estimates.** Before starting, every run prints its flows with an estimate each, plus ~20 s of setup (+~1 min when Expo Go restarts). After the run, it prints each flow's actual time next to its estimate, and the total against the estimate.
+- An estimate is the median of that flow's last 5 passing runs in `e2e-artifacts/*/report.xml` since `HistorySince` in `flow-map.psd1`. Older runs timed older flows, so they don't count.
+- Without such runs, the estimate comes from the table below, kept in the same file under `Seconds`: the suite column when several flows run, the alone column for one.
+- `-DryRun` prints the selection and the estimate without touching the emulator.
+
+**`-FullMotion`.** When a `motion` flow is selected (`03`, `12`), the runner prints a hint. If the change touched animation (springs, gestures, the pack, pull to refresh), run those flows again with `-FullMotion` to see the real motion. See "Reduced motion" below for why it isn't the default.
+
+A subset is passed to Maestro as a list of flow files in `config.yaml`'s order (`-Flow` keeps the order you gave), so it usually keeps going after a failed flow. Maestro 2.12.1 applies `flowsOrder` and its `continueOnFailure: false` only when the selected flows are that list's exact first entries; given the folder and a tag, it would run the rest in folder order. The full suite stops at the first failure.
 
 **Don't touch the emulator while a run is in progress.** The flows tap exact screen positions, and a stray tap breaks them. For the same reason `run.ps1` refuses to start while another Maestro run (from any checkout) is using the emulator.
 
@@ -66,7 +98,7 @@ Measured 2026-12-05 with reduced motion (#72); the same table is in AGENTS.md §
 
 **Every flow runs alone** (`-Flow`), from a fresh player or after any other flow. Each starts with `shared/ensure-open.yaml` and sets up the state it needs with sub-flows that do nothing when the state is already there. In `config.yaml`'s order (the full suite) each flow mostly finds what it needs left by the one before, so the setup costs a few seconds there. Flows that check exact numbers either reset only when the state isn't fresh (`02`, `11`) or compare against what they recorded at their start (`03`, `05`, `10`).
 
-Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `onboarding`, `account` (the Profile tab: name, settings), `notifications`, `stats`, `components`, `persistence`. `smoke` marks the quick core (`00`–`04`), and `motion` marks flows to also run with `-FullMotion` after an animation change (`03`, `12`). Maestro selects by tag with `--include-tags`.
+Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `onboarding`, `account` (the Profile tab: name, settings), `notifications`, `stats`, `components`, `persistence`. `smoke` marks the quick core (`00`–`04`), and `motion` marks flows to also run with `-FullMotion` after an animation change (`03`, `12`). `-Tags` / `-Smoke` select by tag (the runner reads the headers and also passes `--include-tags` to Maestro); `-Changed` gets its tags from `scripts/e2e/flow-map.psd1`.
 
 | Flow | Tags | Sets up | Checks |
 |---|---|---|---|
@@ -102,7 +134,7 @@ Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `
 ## Writing flows
 
 - **A flow must pass alone.** Start it with `runFlow: shared/ensure-open.yaml`, then set up what it needs with the `ensure-*` sub-flows (cards before Wood: a pack purchase spends it). Prefer recording a value (`copyTextFrom` + `evalScript: ${output.x = maestro.copiedText}`) and comparing against it over asserting a number only a fresh player has. Reset (`fresh-player`) only when the state isn't fresh, and leave the app as other flows expect it: tabs open, the first city active, nothing half-done.
-- Give every flow area tags (`tags:` above the `---`), and add `smoke` only to quick core flows.
+- Give every flow area tags (`tags:` above the `---`), and add `smoke` only to quick core flows. A new area or screen folder also gets a rule in `scripts/e2e/flow-map.psd1`, so `-Changed` finds its flow, and a new flow gets a row in that file's `Seconds` (and in the table above).
 - Conditions (`runFlow: when:`, `repeat: while:`) check what **is** visible. A `visible` condition answers in ~0.3 s either way, but a `notVisible` one that turns out false first waits ~7 s for the element to leave (Maestro 2.12.1). For "when X is missing", set a flag in a `visible` branch (`evalScript: ${output.found = true}`) and test it with `when: { true: ${!output.found} }`.
 - A `formSheet` (the cities sheet, notification settings) doesn't hide the screen under it from Maestro: a check on something of that screen passes while the sheet is still open. Prove a sheet closed by waiting until one of **its own** elements is gone (`extendedWaitUntil: notVisible: { id: cities-close }`).
 - A toast lies under a sheet, level with its top row, and takes taps meant for the sheet's close button; each tap fans the toast out, which pauses its auto-close. After an action that toasts inside a sheet, wait out the toast (4 s) before tapping close (`10-cities`, `shared/empty-city.yaml`).

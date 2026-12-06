@@ -1,17 +1,105 @@
-# One command for the whole end-to-end suite:
+# One command for the end-to-end flows:
 #   emulator -> Metro + Expo Go -> Maestro flows -> screenshots, report and logcat in e2e-artifacts/<run>/
 #
-#   npm run e2e
-#   npm run e2e -- -Flow 03-buy-and-open.yaml     (one flow; every flow sets up the state it needs)
+#   npm run e2e                                    (full suite)
+#   npm run e2e -- -Flow 03-buy-and-open.yaml      (one flow, or a list: -Flow 03-buy-and-open,09-all-packs)
+#   npm run e2e -- -Changed                        (the flows this branch's changes need, via flow-map.psd1)
+#   npm run e2e -- -Smoke                          (the quick core, = -Tags smoke)
+#   npm run e2e -- -Tags pack,city                 (flows with any of these tags)
+#   npm run e2e -- -Changed -DryRun                (only print what would run and the estimate)
 #   npm run e2e -- -Headless                       (no emulator window)
 #   npm run e2e -- -FullMotion                     (keep the emulator's animations on; for changes to animation)
 param(
   [string]$Avd = 'Pixel_10_Pro',
   [switch]$Headless,
-  [string]$Flow,
+  [string[]]$Flow,
+  [string[]]$Tags,
+  [switch]$Smoke,
+  [switch]$Changed,
+  [string]$Base = 'origin/main',
+  [switch]$DryRun,
   [switch]$FullMotion
 )
 . "$PSScriptRoot\common.ps1"
+
+# --- What to run ------------------------------------------------------------
+# npm passes '-Flow a,b' as one string: split lists on commas ourselves.
+$Flow = @($Flow | ForEach-Object { $_ -split ',' } | ForEach-Object { ($_.Trim()) -replace '\.yaml$', '' } | Where-Object { $_ })
+$Tags = @($Tags | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($Smoke) { $Tags = @($Tags) + 'smoke' }
+$modes = [int]($Flow.Count -gt 0) + [int]($Tags.Count -gt 0) + [int][bool]$Changed
+if ($modes -gt 1) {
+  throw 'Pick one of -Flow, -Tags/-Smoke or -Changed.'
+}
+
+$map = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'flow-map.psd1')
+$allFlows = @(Get-Flows)
+$allNames = @($allFlows | ForEach-Object { $_.Name })
+$selected = $allNames
+$why = @{}
+
+if ($Flow.Count) {
+  $unknown = @($Flow | Where-Object { $allNames -notcontains $_ })
+  if ($unknown.Count) { throw "No flow named $($unknown -join ', '). Flows: $($allNames -join ', ')" }
+  $selected = $Flow
+} elseif ($Tags.Count) {
+  $selected = @($allFlows | Where-Object { @($_.Tags | Where-Object { $Tags -contains $_ }).Count } | ForEach-Object { $_.Name })
+  if (-not $selected.Count) {
+    $known = $allFlows | ForEach-Object { $_.Tags } | Sort-Object -Unique
+    throw "No flow has the tag(s) $($Tags -join ', '). Tags: $($known -join ', ')"
+  }
+  foreach ($f in $allFlows) {
+    $hit = @($f.Tags | Where-Object { $Tags -contains $_ })
+    if ($hit.Count) { $why[$f.Name] = @("tag $($hit -join ', ')") }
+  }
+} elseif ($Changed) {
+  $files = @(Get-ChangedFiles $Base)
+  Write-Host "Changed since $Base (branch, uncommitted and untracked): $($files.Count) file(s)"
+  $pick = Select-ChangedFlows $allFlows $files $map
+  foreach ($line in $pick.Lines) { Write-Host "  $line" }
+  Write-Host ''
+  if ($pick.All) {
+    Write-Host 'A change touches config, navigation, the store or sync: running the full suite.'
+  } elseif (-not $pick.Flows.Count) {
+    Write-Host 'No flow covers these changes; nothing to run. (typecheck, lint and unit tests still apply.)'
+    exit 0
+  } else {
+    $selected = $pick.Flows
+    $why = $pick.Why
+  }
+}
+$full = ($selected.Count -eq $allNames.Count) -and -not $Flow.Count
+
+# --- Estimate ---------------------------------------------------------------
+$estimates = @(Get-FlowEstimate $selected $map -Alone:($selected.Count -eq 1))
+$estimateOf = @{}
+foreach ($e in $estimates) { $estimateOf[$e.Name] = $e.Seconds }
+$flowSeconds = ($estimates | Measure-Object -Property Seconds -Sum).Sum
+$estimateTotal = $flowSeconds + $map.SetupSeconds
+$label = if ($full) { 'full suite' } else { "$($selected.Count) of $($allNames.Count)" }
+Write-Host "Flows to run ($label), estimated from e2e-artifacts history since $($map.HistorySince) or the AGENTS.md table:"
+foreach ($e in $estimates) {
+  $reason = ''
+  if ($why.ContainsKey($e.Name)) {
+    $r = @($why[$e.Name])
+    $reason = '  <- ' + (($r | Select-Object -First 2) -join '; ')
+    if ($r.Count -gt 2) { $reason += " (+$($r.Count - 2) more)" }
+  }
+  Write-Host ('  {0,-22} {1,7}  ({2}){3}' -f $e.Name, "~$($e.Seconds) s", $e.Source, $reason)
+}
+Write-Host ('  + setup ~{0} s (+~{1} s when Expo Go has to restart)' -f $map.SetupSeconds, $map.RestartSeconds)
+Write-Host "Estimate: ~$(Format-Duration $estimateTotal)"
+
+$motionFlows = @($allFlows | Where-Object { $selected -contains $_.Name -and $_.Tags -contains 'motion' } | ForEach-Object { $_.Name })
+if ($motionFlows.Count -and -not $FullMotion) {
+  Write-Host "Hint: motion flows selected ($($motionFlows -join ', ')). If this change touched animation, also run them with -FullMotion." -ForegroundColor Yellow
+}
+Write-Host ''
+if ($DryRun) {
+  Write-Host 'Dry run: nothing started.'
+  exit 0
+}
+$clock = [Diagnostics.Stopwatch]::StartNew()
 
 if (-not (Test-Path $Maestro)) {
   throw "Maestro not found. Install it from https://github.com/mobile-dev-inc/maestro/releases (see e2e/README.md)."
@@ -34,8 +122,13 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $ProjectRoot "e2e-artifacts\$stamp"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
-$flows = Join-Path $ProjectRoot 'e2e\flows'
-$target = if ($Flow) { Join-Path $flows $Flow } else { $flows }
+$flows = $FlowsDir
+# The full suite runs the folder (config.yaml's order, stops at the first
+# failure). A subset is passed as files in the order chosen above: Maestro
+# 2.12.1 applies flowsOrder only when the selected flows are its exact first
+# entries, else it runs them in folder order. -Tags also goes to Maestro.
+$targets = if ($full) { @($flows) } else { @($selected | ForEach-Object { Join-Path $flows "$_.yaml" }) }
+$tagArgs = if ($Tags.Count -and -not $full) { @('--include-tags', ($Tags -join ',')) } else { @() }
 $metroUrl = "exp://localhost:$MetroPort"
 
 # --- Reduced motion -------------------------------------------------------
@@ -104,7 +197,7 @@ try {
 
   & $Adb -s $serial logcat -c
   Write-Host "Running Maestro on $serial -> $out"
-  & $Maestro --device $serial test $target `
+  & $Maestro --device $serial test @targets @tagArgs `
     -e "METRO_URL=$metroUrl" `
     --test-output-dir $out `
     --format JUNIT --output (Join-Path $out 'report.xml') `
@@ -125,12 +218,15 @@ $shots = (Get-ChildItem -Path $out -Recurse -Filter *.png | Measure-Object).Coun
 $seconds = 0
 $report = Join-Path $out 'report.xml'
 if (Test-Path $report) {
+  Write-Host ('  {0,-22} {1,8} {2,10}  {3}' -f 'flow', 'actual', 'estimate', 'status')
   foreach ($case in ([xml](Get-Content $report -Raw)).SelectNodes('//testcase')) {
-    Write-Host ('  {0,-22} {1,6:N0} s  {2}' -f $case.name, [double]$case.time, $case.status)
+    $est = if ($estimateOf.ContainsKey($case.name)) { '~{0} s' -f $estimateOf[$case.name] } else { '-' }
+    Write-Host ('  {0,-22} {1,6:N0} s {2,10}  {3}' -f $case.name, [double]$case.time, $est, $case.status)
     $seconds += [double]$case.time
   }
 }
 Write-Host ''
-Write-Host ('Artifacts: {0} ({1} screenshots, report.xml, logcat.txt); flows took {2:N0} s' -f $out, $shots, $seconds)
+Write-Host ('Artifacts: {0} ({1} screenshots, report.xml, logcat.txt); flows took {2:N0} s (estimate ~{3} s)' -f $out, $shots, $seconds, $flowSeconds)
+Write-Host "Total: $(Format-Duration $clock.Elapsed.TotalSeconds) (estimate ~$(Format-Duration $estimateTotal))"
 if ($code -ne 0) { Write-Host 'E2E FAILED' -ForegroundColor Red } else { Write-Host 'E2E PASSED' -ForegroundColor Green }
 exit $code
