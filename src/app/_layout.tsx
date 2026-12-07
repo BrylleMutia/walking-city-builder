@@ -91,12 +91,14 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.canvas },
             }}
           />
-          {/* Which reminders come and when (Profile → Settings → Notifications). */}
+          {/* Which reminders come and when (Profile → Settings → Notifications).
+              No full-height detent: up there its ✕ sits under the top-pinned toasts,
+              which take the tap (#110). Nothing in it types, and its list scrolls. */}
           <Stack.Screen
             name="notification-settings"
             options={{
               presentation: 'formSheet',
-              sheetAllowedDetents: [0.85, 1],
+              sheetAllowedDetents: [0.85],
               sheetGrabberVisible: true,
               sheetCornerRadius: 28,
               contentStyle: { backgroundColor: colors.canvas },
