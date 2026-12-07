@@ -249,11 +249,11 @@ export function PriceTag({ label, wood }: { label: string; wood?: boolean }) {
 }
 
 /** Location-pin + rating style meta row ("📍 Greenland ☆ 4,8"). */
-export function Meta({ icon, label, color }: { icon: FeatherName; label: string; color?: string }) {
+export function Meta({ icon, label, color, testID }: { icon: FeatherName; label: string; color?: string; testID?: string }) {
   return (
     <View className="flex-row items-center">
       <Feather name={icon} size={13} color={color ?? colors.accent.DEFAULT} />
-      <AppText tone="soft" className="text-xs ml-1">
+      <AppText tone="soft" className="text-xs ml-1" testID={testID}>
         {label}
       </AppText>
     </View>

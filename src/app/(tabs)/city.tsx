@@ -1,6 +1,6 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Canvas } from '@shopify/react-native-skia';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeOutDown } from 'react-native-reanimated';
@@ -8,16 +8,30 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
 import { CityMap, type CityMapHandle } from '../../components/city/CityMap';
+import { EXPAND_CARD_HEIGHT, ExpandConfirm } from '../../components/city/ExpandConfirm';
 import { ItemArt } from '../../components/items/ItemArt';
 import { AppText } from '../../components/ui/AppText';
-import { Card, Meta } from '../../components/ui/kit';
+import { Card, Meta, WoodPill } from '../../components/ui/kit';
 import { Tap } from '../../components/ui/Tap';
 import { toast } from '../../components/ui/toast';
 import { ALL_ITEMS, footprintLabel } from '../../data/items';
 import { RARITY_COLOR, RARITY_LABEL } from '../../data/rarity';
 import type { ItemDef, ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
-import { activeCityOf, available, boundsOf, cityDisplayName, lotsCovered, objectAt, tileAt } from '../../state/gameLogic';
+import { sound } from '../../lib/sound';
+import {
+  activeCityOf,
+  available,
+  boundsOf,
+  cityDisplayName,
+  expandableSides,
+  grownSizeLabel,
+  lotsCovered,
+  objectAt,
+  tileAt,
+  type CitySide,
+} from '../../state/gameLogic';
+import { expandErrorMessage } from '../../state/messages';
 import { useGameStore } from '../../state/useGameStore';
 import { LAYOUT, riseIn } from '../../theme/motion';
 import { cardShadow, colors } from '../../theme/tokens';
@@ -26,6 +40,8 @@ const ITEMS: Record<ItemId, ItemDef> = Object.fromEntries(ALL_ITEMS.map((i) => [
 const RARITY_RANK: Record<ItemDef['rarity'], number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 /** One inventory tile (58 art + padding + border) plus the gap after it. */
 const INVENTORY_STRIDE = 76;
+/** How long the Wood pill stays after buying land, so the balance is seen counting down. */
+const WOOD_AFTER_BUY_MS = 1600;
 
 /** Says why a multi-lot building didn't go down (one toast, updated in place). */
 const noRoom = (itemId: ItemId) => {
@@ -62,6 +78,19 @@ export default function CityScreen() {
   const markCityHintSeen = useGameStore((s) => s.markCityHintSeen);
   const [sel, setSel] = useState<Selection>(null);
   const [view, setView] = useState<'iso' | 'top'>('iso');
+  /**
+   * Expand mode: buying a strip of land (`picked`: the side chosen so far). It
+   * belongs to the lawn it was opened on: once that lawn changes (bought here,
+   * on another phone, or a refresh after `max_size`), it's over.
+   */
+  const [expandOn, setExpand] = useState<{ picked: CitySide | null; lawn: typeof bounds } | null>(null);
+  const expand = expandOn && expandOn.lawn === bounds ? expandOn : null;
+  const [buyingLand, setBuyingLand] = useState(false);
+  const [woodShown, setWoodShown] = useState(false);
+  const sides = useMemo(() => expandableSides({ bounds }), [bounds]);
+  const expansions = useGameStore((s) => s.cities.find((c) => c.id === activeCityOf(s))?.expansions ?? 0);
+  // Only while expanding: the balance changes on every step sync.
+  const balance = useGameStore((s) => (expand || woodShown ? s.balance : 0));
   const inventoryScroll = useRef<ScrollViewInstance>(null);
   /** From "Go to my city" after a pack: the pack's best building, ready to place. */
   const { focus } = useLocalSearchParams<{ focus?: string }>();
@@ -110,8 +139,17 @@ export default function CityScreen() {
     if (shownCity.current === activeCity) return;
     shownCity.current = activeCity;
     setSel(null);
+    setExpand(null);
     map.current?.recenter();
   }, [activeCity]);
+
+  // Leaving the tab ends expand mode.
+  useFocusEffect(useCallback(() => () => setExpand(null), []));
+  useEffect(() => {
+    if (!woodShown) return;
+    const t = setTimeout(() => setWoodShown(false), WOOD_AFTER_BUY_MS);
+    return () => clearTimeout(t);
+  }, [woodShown]);
 
   const selectedTile = sel?.kind === 'tile' || sel?.kind === 'moving' ? { x: sel.x, y: sel.y } : null;
   const tileBuilding = selectedTile ? tileAt(state, selectedTile.x, selectedTile.y) : undefined;
@@ -182,7 +220,44 @@ export default function CityScreen() {
 
   const toggleView = () => {
     haptic.medium();
+    setExpand(null);
     setView((v) => (v === 'iso' ? 'top' : 'iso'));
+  };
+
+  const startExpand = () => {
+    setSel(null);
+    // The ghost strips and their taps are drawn in the 3D view.
+    setView('iso');
+    map.current?.recenter();
+    sound.prepareExpand();
+    setExpand({ picked: null, lawn: bounds });
+  };
+
+  const pickSide = useCallback(
+    (side: CitySide | null) => {
+      if (!side) return;
+      haptic.tick();
+      setExpand({ picked: side, lawn: bounds });
+    },
+    [bounds],
+  );
+
+  const buyLand = async () => {
+    const side = expand?.picked;
+    if (!side || buyingLand) return;
+    setBuyingLand(true);
+    const res = await useGameStore.getState().expandCity(side);
+    setBuyingLand(false);
+    if (res.ok) {
+      haptic.success();
+      sound.expand();
+      setWoodShown(true);
+      setExpand(null);
+      map.current?.recenter();
+    } else {
+      haptic.warning();
+      toast.warning(expandErrorMessage(res.reason), { id: 'city-expand' });
+    }
   };
 
   const removeSelected = () => {
@@ -225,9 +300,15 @@ export default function CityScreen() {
           </Tap>
           <Meta
             icon="grid"
-            label={`${lotsBuilt} of ${bounds.w * bounds.h} lots built`}
+            label={`${lotsBuilt} of ${bounds.w * bounds.h} lots built${grownSizeLabel(bounds) ? ` · ${grownSizeLabel(bounds)}` : ''}`}
+            testID="city-size"
           />
         </View>
+        {(expand || woodShown) && (
+          <Animated.View entering={riseIn()} exiting={FadeOutDown.duration(150)}>
+            <WoodPill balance={balance} compact />
+          </Animated.View>
+        )}
       </View>
 
       {/* map */}
@@ -240,6 +321,11 @@ export default function CityScreen() {
           view={view}
           onTileTap={onTileTap}
           onMove={onMove}
+          cityId={activeCity}
+          ghosts={expand ? sides : undefined}
+          picked={expand?.picked ?? null}
+          onGhostTap={pickSide}
+          insetBottom={EXPAND_CARD_HEIGHT + 12}
         />
 
         {/* zoom control */}
@@ -295,8 +381,24 @@ export default function CityScreen() {
           <Feather name="crosshair" size={20} color={colors.primary.dark} />
         </Tap>
 
+        {/* Expand: buy a strip of land, while any side can still grow. */}
+        {sides.length > 0 && !expand && (
+          <Tap
+            onPress={startExpand}
+            testID="city-expand"
+            accessibilityLabel="Expand the city"
+            haptics="medium"
+            // Under Recenter, with the same gap.
+            style={{ position: 'absolute', right: 12, top: 12 + 3 * 44 + 2 + 10 + 44 + 10 }}
+            className="bg-card rounded-full w-11 h-11 items-center justify-center"
+            surfaceStyle={cardShadow}
+          >
+            <MaterialCommunityIcons name="arrow-expand-all" size={20} color={colors.primary.dark} />
+          </Tap>
+        )}
+
         {/* First visit with something to build: how placing works, until the first placement or "Got it". */}
-        {!hintSeen && !sel && view === 'iso' && inventory.length > 0 && (
+        {!hintSeen && !sel && !expand && view === 'iso' && inventory.length > 0 && (
           <Animated.View
             entering={riseIn()}
             exiting={FadeOutDown.duration(150)}
@@ -315,8 +417,22 @@ export default function CityScreen() {
           </Animated.View>
         )}
 
+        {expand && (
+          <Animated.View
+            entering={riseIn()}
+            exiting={FadeOutDown.duration(150)}
+            className="absolute left-3 top-3 bg-card rounded-chip px-3 py-2"
+            style={[cardShadow, { maxWidth: '78%' }]}
+            testID="city-expand-hint-bubble"
+          >
+            <AppText weight="semi" className="text-xs">
+              Tap a strip to add 5 rows of land
+            </AppText>
+          </Animated.View>
+        )}
+
         {/* "You" style hint bubble */}
-        {(sel?.kind === 'item' || sel?.kind === 'moving' || (view === 'top' && !sel)) && (
+        {!expand && (sel?.kind === 'item' || sel?.kind === 'moving' || (view === 'top' && !sel)) && (
           <Animated.View
             entering={riseIn()}
             exiting={FadeOutDown.duration(150)}
@@ -337,7 +453,18 @@ export default function CityScreen() {
 
         {/* floating detail card, like the "Eco Camping" card */}
         <View className="absolute left-3 right-3 bottom-3">
-          {focusItem ? (
+          {expand ? (
+            <ExpandConfirm
+              city={{ bounds, expansions }}
+              sides={sides}
+              picked={expand.picked}
+              balance={balance}
+              busy={buyingLand}
+              onPick={pickSide}
+              onBuy={() => void buyLand()}
+              onCancel={() => setExpand(null)}
+            />
+          ) : focusItem ? (
             <Animated.View
               key={sel?.kind === 'tile' || sel?.kind === 'moving' ? `t${sel.x}-${sel.y}` : `i${focusItem.id}`}
               entering={riseIn()}
@@ -417,7 +544,10 @@ export default function CityScreen() {
                 testID={`inventory-${item.id}`}
                 haptics="tick"
                 disabled={free <= 0}
-                onPress={() => setSel(active ? null : { kind: 'item', itemId: item.id })}
+                onPress={() => {
+                  setExpand(null);
+                  setSel(active ? null : { kind: 'item', itemId: item.id });
+                }}
                 className={`rounded-tile bg-card p-1 border-2 ${active ? 'border-primary' : 'border-card'}`}
                 surfaceStyle={[cardShadow, { opacity: free > 0 ? 1 : 0.45 }]}
               >
