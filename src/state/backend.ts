@@ -1,4 +1,5 @@
 import { backendConfigured, supabase } from '../lib/supabase';
+import type { CitySide } from './gameLogic';
 import type { ServerCard, ServerCity, ServerState } from './serverState';
 import { toPlayerStats, type PlayerStats } from './statsState';
 
@@ -23,6 +24,8 @@ export type BackendReason =
   | 'last_city'
   | 'city_not_found'
   | 'invalid_name'
+  | 'max_size'
+  | 'bad_side'
   // Push tokens
   | 'invalid_push_token'
   // Email sign-up (guest -> email account)
@@ -55,6 +58,8 @@ const KNOWN: BackendReason[] = [
   'last_city',
   'city_not_found',
   'invalid_name',
+  'max_size',
+  'bad_side',
   'invalid_push_token',
   'not_authenticated',
 ];
@@ -245,6 +250,23 @@ export function createCity(name: string | null) {
   return rpc<{ city: ServerCity; price: number; balance: number }>(
     supabase.rpc('create_city', name ? { p_name: name } : {}),
   );
+}
+
+/**
+ * Buys a strip of land on one side of a city (`expand_city`). The server charges
+ * (expansions + 1) × 500 Wood and returns the city's new lawn and the balance.
+ */
+export function expandCity(cityId: CityId, side: CitySide) {
+  return rpc<{
+    id: string;
+    min_x: number;
+    min_y: number;
+    width: number;
+    height: number;
+    expansions: number;
+    price: number;
+    balance: number;
+  }>(supabase.rpc('expand_city', { p_city_id: cityId as string, p_side: side }));
 }
 
 /** An empty name goes back to the default one. */

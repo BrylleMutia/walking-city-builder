@@ -123,6 +123,16 @@ export const sound = {
   /** A milestone outside the pack (daily goal reached): the epic chime, a little softer. */
   celebrate: () => play('reveal-epic', 0.7),
 
+  /** A strip of land was bought (City): the uncommon chime, softer. There's no build sound of its own yet. */
+  expand: () => play('reveal-uncommon', 0.6),
+  /**
+   * Loads the expand chime ahead (when expand mode opens): the first load runs
+   * on the JS thread and would hold back the map's grow-in right after a purchase.
+   */
+  prepareExpand: () => {
+    player('reveal-uncommon');
+  },
+
   /** Frees the players (e.g. after the pack screen closes). */
   release: () => {
     for (const p of Object.values(players)) {

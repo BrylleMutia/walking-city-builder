@@ -21,6 +21,7 @@ import {
   activeCityOf,
   cityDisplayName,
   cityPrice,
+  grownSizeLabel,
   lotsCovered,
   stepsForWood,
   type CitySummary,
@@ -181,7 +182,7 @@ export default function CitiesSheet() {
                       </AppText>
                     )}
                     <AppText tone="soft" className="text-xs mt-0.5">
-                      {`${lots} of ${c.bounds.w * c.bounds.h} lots built`}
+                      {`${lots} of ${c.bounds.w * c.bounds.h} lots built${grownSizeLabel(c.bounds) ? ` · ${grownSizeLabel(c.bounds)}` : ''}`}
                     </AppText>
                     {(isActive || (lots > 0 && !editing)) && (
                       <View className="flex-row items-center mt-1">

@@ -61,6 +61,21 @@ describe('applyServerState with several cities', () => {
     ]);
   });
 
+  it('keeps a lawn object across refreshes until the lawn really changes', () => {
+    const lawn = (h: number): ServerState => ({
+      ...server,
+      cities: [{ id: 'a', name: null, position: 0, lots: 0, min_x: 0, min_y: 0, width: 16, height: h, expansions: 0 }],
+      city_id: 'a',
+    });
+    const first = applyServerState(initialData('2026-11-17'), lawn(16), '2026-11-17');
+    const again = applyServerState(first, lawn(16), '2026-11-17');
+    // Same numbers: the very same object, so the City tab sees no change.
+    expect(again.cities[0].bounds).toBe(first.cities[0].bounds);
+    const grown = applyServerState(again, lawn(21), '2026-11-17');
+    expect(grown.cities[0].bounds).not.toBe(first.cities[0].bounds);
+    expect(grown.cities[0].bounds).toEqual({ x: 0, y: 0, w: 16, h: 21 });
+  });
+
   it('leaves the city fields alone when an older server sends none', () => {
     const local = { ...initialData('2026-11-17'), cities: [{ id: 'a', name: null, position: 0, lots: 0, bounds: { x: 0, y: 0, w: 16, h: 16 }, expansions: 0 }], activeCityId: 'a' };
     const s = applyServerState(local, server, '2026-11-17');

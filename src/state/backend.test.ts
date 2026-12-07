@@ -1,5 +1,5 @@
 import { toBackendError } from './backend';
-import { accountErrorMessage } from './messages';
+import { accountErrorMessage, expandErrorMessage } from './messages';
 
 // The Supabase client isn't needed to test the error mapping.
 jest.mock('../lib/supabase', () => ({ backendConfigured: true, supabase: {} }));
@@ -28,5 +28,22 @@ describe('toBackendError (email sign-up)', () => {
     for (const r of ['email_taken', 'email_invalid', 'too_many_emails', 'code_invalid', 'no_account', 'offline'] as const) {
       expect(accountErrorMessage(r)).not.toMatch(/something went wrong/i);
     }
+  });
+});
+
+describe('toBackendError (city land)', () => {
+  const pgError = (message: string) => ({ code: 'P0001', message });
+
+  it('maps expand_city errors to reasons', () => {
+    expect(toBackendError(pgError('max_size')).reason).toBe('max_size');
+    expect(toBackendError(pgError('bad_side')).reason).toBe('bad_side');
+    expect(toBackendError(pgError('insufficient_wood')).reason).toBe('insufficient_wood');
+  });
+
+  it('explains every way buying land can fail', () => {
+    for (const r of ['offline', 'insufficient_wood', 'max_size', 'city_not_found'] as const) {
+      expect(expandErrorMessage(r)).not.toMatch(/something went wrong/i);
+    }
+    expect(expandErrorMessage('offline')).toBe('Connect to the internet to expand.');
   });
 });

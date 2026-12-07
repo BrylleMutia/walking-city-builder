@@ -356,6 +356,55 @@ export function canExpand(city: Pick<CitySummary, 'bounds'>, side: CitySide): bo
   return size + EXPAND_LOTS <= MAX_CITY_SIZE;
 }
 
+export const CITY_SIDES: readonly CitySide[] = ['north', 'east', 'south', 'west'];
+
+/** The sides a city can still buy a strip on (none: the Expand button hides). */
+export const expandableSides = (city: Pick<CitySummary, 'bounds'>) => CITY_SIDES.filter((side) => canExpand(city, side));
+
+/** The lots a strip on `side` adds: the part of `expandedBounds` outside `b`. */
+export function expandStrip(b: Bounds, side: CitySide): Bounds {
+  switch (side) {
+    case 'north':
+      return { x: b.x, y: b.y - EXPAND_LOTS, w: b.w, h: EXPAND_LOTS };
+    case 'south':
+      return { x: b.x, y: b.y + b.h, w: b.w, h: EXPAND_LOTS };
+    case 'west':
+      return { x: b.x - EXPAND_LOTS, y: b.y, w: EXPAND_LOTS, h: b.h };
+    case 'east':
+      return { x: b.x + b.w, y: b.y, w: EXPAND_LOTS, h: b.h };
+  }
+}
+
+/** A strip's rows along the old edge, nearest first: they rise into place in this order. */
+export function stripRows(b: Bounds, side: CitySide): Bounds[] {
+  return Array.from({ length: EXPAND_LOTS }, (_, d) => {
+    switch (side) {
+      case 'north':
+        return { x: b.x, y: b.y - 1 - d, w: b.w, h: 1 };
+      case 'south':
+        return { x: b.x, y: b.y + b.h + d, w: b.w, h: 1 };
+      case 'west':
+        return { x: b.x - 1 - d, y: b.y, w: 1, h: b.h };
+      case 'east':
+        return { x: b.x + b.w + d, y: b.y, w: 1, h: b.h };
+    }
+  });
+}
+
+/** "16 × 21": a lawn's size, lots across × lots deep. */
+export const sizeLabel = (b: Pick<Bounds, 'w' | 'h'>) => `${b.w} × ${b.h}`;
+
+/** The size to show after "lots built", only for a lawn that has grown (null for a new city's). */
+export const grownSizeLabel = (b: Pick<Bounds, 'w' | 'h'>) =>
+  b.w === START_GRID && b.h === START_GRID ? null : sizeLabel(b);
+
+export const sameBounds = (a: Bounds, b: Bounds) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
+/** The side whose strip turned `from` into `to`, if it was exactly one strip. */
+export function grownSide(from: Bounds, to: Bounds): CitySide | null {
+  return CITY_SIDES.find((side) => sameBounds(expandedBounds(from, side), to)) ?? null;
+}
+
 /** Lots a set of objects covers (multi-lot buildings count every lot). */
 export const lotsCovered = (city: readonly Placed[]) => city.reduce((n, p) => n + cellsOf(p.itemId).length, 0);
 

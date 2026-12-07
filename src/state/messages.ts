@@ -29,6 +29,19 @@ const CITY_ERRORS: Partial<Record<BackendReason, string>> = {
 export const cityErrorMessage = (reason: BackendReason) =>
   CITY_ERRORS[reason] ?? 'Something went wrong. Please try again.';
 
+/** Player-facing explanation for a strip of land that wasn't bought (no Wood was spent). */
+const EXPAND_ERRORS: Partial<Record<BackendReason, string>> = {
+  offline: 'Connect to the internet to expand.',
+  anonymous_disabled: 'Land can’t be bought right now. Try again later.',
+  not_configured: 'Land can’t be bought in this build.',
+  insufficient_wood: 'Not enough Wood yet: keep walking!',
+  max_size: 'That side is already as big as it gets. Your city was refreshed.',
+  city_not_found: 'That city is gone. Your list was refreshed.',
+};
+
+export const expandErrorMessage = (reason: BackendReason) =>
+  EXPAND_ERRORS[reason] ?? 'Something went wrong. Please try again.';
+
 /** Player-facing explanation for a failed email sign-up step. */
 const ACCOUNT_ERRORS: Partial<Record<BackendReason, string>> = {
   offline: 'Can’t reach the server. Check your connection and try again.',

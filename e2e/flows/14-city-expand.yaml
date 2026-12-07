@@ -1,0 +1,92 @@
+appId: host.exp.exponent
+tags:
+  - city
+---
+# Buys a strip of land on the south side of the first city and builds on it.
+# Expansions are saved on the server, so the flow starts from a reset (a fresh
+# 16 x 16 city, where the first strip costs 500 Wood) and ends with one: the
+# other flows (shared/empty-city.yaml) expect a 16 x 16 first city. Last in the
+# suite, so the closing reset costs no other flow its setup.
+- runFlow: shared/ensure-open.yaml
+- runFlow: shared/fresh-player.yaml
+# A pack (the starting 300 Wood), then Wood for the strip.
+- runFlow: shared/ensure-cards.yaml
+- runFlow:
+    file: shared/ensure-wood.yaml
+    env:
+      MIN: "500"
+
+- tapOn:
+    id: tab-city
+    waitToSettleTimeoutMs: 1500
+- assertVisible: "0 of 256 lots built"
+
+# Expand mode: ghost strips on the map, the card with the side chips.
+- tapOn:
+    id: city-expand
+    waitToSettleTimeoutMs: 1500
+- assertVisible:
+    id: city-expand-confirm
+- assertVisible: "Tap a strip to add 5 rows of land"
+- assertVisible: "16 × 16"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 14-expand-mode
+
+# Cancel leaves everything as it was.
+- tapOn:
+    id: city-expand-cancel
+- assertNotVisible:
+    id: city-expand-confirm
+- tapOn:
+    id: city-expand
+    waitToSettleTimeoutMs: 1500
+
+- tapOn:
+    id: city-expand-side-south
+    waitToSettleTimeoutMs: 1500
+- assertVisible: "16 × 16 → 16 × 21"
+- assertVisible: "South side: 5 more rows of lawn"
+- takeScreenshot: 14-expand-picked
+- tapOn:
+    id: city-expand-buy
+    waitToSettleTimeoutMs: 1500
+    retryTapIfNoChange: false
+
+# The server's answer: a bigger lawn, the card gone.
+- extendedWaitUntil:
+    visible:
+      id: city-size
+      text: "0 of 336 lots built · 16 × 21"
+    timeout: 15000
+- assertNotVisible:
+    id: city-expand-confirm
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 14-expanded
+
+# Build on the new strip: lot (7, 18), in the middle of the south strip (rows
+# 16-20), with room for a 3 x 2 building: its screen position on the 16 x 21
+# lawn at zoom 1, as a percentage of the screen.
+- tapOn:
+    id: "inventory-.*"
+    enabled: true
+    index: 0
+    retryTapIfNoChange: false
+- tapOn:
+    point: "30%, 53%"
+    retryTapIfNoChange: false
+- assertVisible: "[1-6] of 336 lots built · 16 × 21"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 14-built-on-strip
+
+# Back to a 16 x 16 city for every other flow.
+- runFlow: shared/fresh-player.yaml
+- tapOn:
+    id: tab-city
+    waitToSettleTimeoutMs: 1500
+- assertVisible: "0 of 256 lots built"
+- assertNotVisible:
+    id: city-size
+    text: ".*16 × 21.*"
