@@ -49,6 +49,7 @@ jest.mock('./backend', () => {
     renameCity: jest.fn(),
     deleteCity: jest.fn(),
     clearCity: jest.fn(),
+    expandCity: jest.fn(),
     fetchCity: jest.fn(),
     buyPack: jest.fn(),
     updateProfile: jest.fn(),
@@ -779,7 +780,7 @@ describe('cities', () => {
   const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   let tiles: Record<string, ServerState['city']>;
-  let list: { id: string; name: string | null; position: number; lots: number }[];
+  let list: { id: string; name: string | null; position: number; lots: number; min_x?: number; min_y?: number; width?: number; height?: number; expansions?: number }[];
 
   /** The fake server's answer for one city (the first when unknown), with pool counts across all. */
   const stateFor = (cityId: string | null): ServerState => {
@@ -871,6 +872,43 @@ describe('cities', () => {
     expect(s.activeCityId).toBe(C);
     expect(s.city).toEqual([]);
     expect(s.cities.map((c) => c.id)).toEqual([A, B, C]);
+  });
+
+  it('buys land for the active city and waits for the server before changing anything', async () => {
+    mocked.expandCity.mockImplementation(async (cityId, side) => {
+      expect(side).toBe('north');
+      Object.assign(list.find((c) => c.id === (cityId ?? A))!, { min_x: 0, min_y: -5, width: 16, height: 21, expansions: 1 });
+      return { id: cityId ?? A, min_x: 0, min_y: -5, width: 16, height: 21, expansions: 1, price: 500, balance: 700 };
+    });
+    await useGameStore.getState().connect();
+    const before = useGameStore.getState().balance;
+    const done = useGameStore.getState().expandCity('north');
+    // Nothing optimistic: the lawn and the balance wait for the answer.
+    expect(useGameStore.getState().balance).toBe(before);
+    await expect(done).resolves.toEqual({ ok: true });
+    expect(mocked.expandCity).toHaveBeenCalledWith(A, 'north');
+    const s = useGameStore.getState();
+    expect(s.balance).toBe(700);
+    expect(s.cities[0]).toMatchObject({ bounds: { x: 0, y: -5, w: 16, h: 21 }, expansions: 1 });
+    // The new strip takes buildings at once.
+    expect(s.placeItem('lamp-post', 3, -4)).toBe(true);
+  });
+
+  it('refreshes when the land was bought elsewhere first, and never needs a local refund', async () => {
+    await useGameStore.getState().connect();
+    const before = useGameStore.getState().balance;
+    const calls = mocked.fetchState.mock.calls.length;
+    mocked.expandCity.mockRejectedValueOnce(new (api.BackendError as unknown as new (r: string) => Error)('max_size'));
+    await expect(useGameStore.getState().expandCity('east')).resolves.toEqual({ ok: false, reason: 'max_size' });
+    await flush();
+    expect(mocked.fetchState.mock.calls.length).toBeGreaterThan(calls);
+    expect(useGameStore.getState().balance).toBe(before);
+  });
+
+  it('needs a connection to buy land', async () => {
+    mocked.ensureSession.mockRejectedValue(offline());
+    await expect(useGameStore.getState().expandCity('south')).resolves.toEqual({ ok: false, reason: 'offline' });
+    expect(mocked.expandCity).not.toHaveBeenCalled();
   });
 
   it('needs a connection to buy a city', async () => {

@@ -200,6 +200,11 @@ interface GameStore extends G.GameData, Settings {
   deleteCity: (id: string) => Promise<BuyResult>;
   /** Takes everything off a city in one go; it all returns to the inventory. Needs a connection. */
   clearCity: (id: string) => Promise<BuyResult>;
+  /**
+   * Buys a strip of land on one side of the active city. Waits for the server
+   * (it costs Wood, like a pack): nothing changes on this phone until it answers.
+   */
+  expandCity: (side: G.CitySide) => Promise<BuyResult>;
   /** Fetches a city's tiles for its preview when this phone hasn't seen them. */
   loadCityTiles: (id: string) => Promise<void>;
   setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
@@ -969,6 +974,25 @@ export const useGameStore = create<GameStore>()(
             await refresh();
             return { ok: true };
           } catch (e) {
+            return failure(e);
+          }
+        },
+
+        expandCity: async (side) => {
+          if (!(await ensureOnline())) return { ok: false, reason: 'offline' };
+          await flushPendingSteps();
+          try {
+            const res = await api.expandCity(G.activeCityOf(get()), side);
+            // A refresh already on its way predates the purchase.
+            localGen++;
+            const bounds = G.boundsFrom(res.min_x, res.min_y, res.width, res.height);
+            set((cur) => ({
+              balance: res.balance,
+              cities: cur.cities.map((c) => (c.id === res.id ? { ...c, bounds, expansions: res.expansions } : c)),
+            }));
+            return { ok: true };
+          } catch (e) {
+            // Not offline: the city or the balance changed on another phone, and `failure` refreshes.
             return failure(e);
           }
         },
