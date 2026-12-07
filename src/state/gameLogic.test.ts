@@ -52,7 +52,13 @@ import {
   boundsOf,
   canExpand,
   expandPrice,
+  expandStrip,
+  expandableSides,
   expandedBounds,
+  grownSide,
+  grownSizeLabel,
+  sizeLabel,
+  stripRows,
   inBounds,
   lotIndex,
   lotXY,
@@ -807,6 +813,44 @@ describe('expanded cities (each city its own lawn)', () => {
     expect(canExpand(wide, 'north')).toBe(true);
     expect(canExpand(city(grown), 'south')).toBe(true); // 21 + 5 = 26 is still allowed
     expect(canExpand(city({ x: 0, y: -5, w: 16, h: 26 }), 'south')).toBe(false);
+  });
+
+  it('lists the sides a city can still grow on', () => {
+    expect(expandableSides(city(START_BOUNDS))).toEqual(['north', 'east', 'south', 'west']);
+    expect(expandableSides(city({ x: -5, y: 0, w: 26, h: 16 }))).toEqual(['north', 'south']);
+    expect(expandableSides(city({ x: -5, y: -5, w: 26, h: 26 }))).toEqual([]);
+  });
+
+  it('gives the strip a side adds, outside the old lawn', () => {
+    expect(expandStrip(grown, 'north')).toEqual({ x: -5, y: -10, w: 21, h: 5 });
+    expect(expandStrip(grown, 'south')).toEqual({ x: -5, y: 16, w: 21, h: 5 });
+    expect(expandStrip(grown, 'west')).toEqual({ x: -10, y: -5, w: 5, h: 21 });
+    expect(expandStrip(grown, 'east')).toEqual({ x: 16, y: -5, w: 5, h: 21 });
+    // The strip and the old lawn together are the grown lawn.
+    for (const side of ['north', 'east', 'south', 'west'] as CitySide[]) {
+      const s = expandStrip(START_BOUNDS, side);
+      expect(s.w * s.h + 16 * 16).toBe(expandedBounds(START_BOUNDS, side).w * expandedBounds(START_BOUNDS, side).h);
+    }
+  });
+
+  it('orders the rows of a strip from the old edge outwards', () => {
+    expect(stripRows(START_BOUNDS, 'north').map((r) => r.y)).toEqual([-1, -2, -3, -4, -5]);
+    expect(stripRows(START_BOUNDS, 'south').map((r) => r.y)).toEqual([16, 17, 18, 19, 20]);
+    expect(stripRows(START_BOUNDS, 'west').map((r) => r.x)).toEqual([-1, -2, -3, -4, -5]);
+    expect(stripRows(START_BOUNDS, 'east')[0]).toEqual({ x: 16, y: 0, w: 1, h: 16 });
+  });
+
+  it('tells which side grew between two lawns, if it was one strip', () => {
+    expect(grownSide(START_BOUNDS, { x: 0, y: -5, w: 16, h: 21 })).toBe('north');
+    expect(grownSide(START_BOUNDS, { x: 0, y: 0, w: 21, h: 16 })).toBe('east');
+    expect(grownSide(START_BOUNDS, START_BOUNDS)).toBeNull();
+    expect(grownSide(START_BOUNDS, { x: -5, y: -5, w: 21, h: 21 })).toBeNull(); // two strips at once
+  });
+
+  it('labels a lawn size, and only shows it once the city has grown', () => {
+    expect(sizeLabel({ w: 16, h: 21 })).toBe('16 × 21');
+    expect(grownSizeLabel(START_BOUNDS)).toBeNull();
+    expect(grownSizeLabel(grown)).toBe('21 × 21');
   });
 
   it('reads loose lawn values with the server table checks', () => {
