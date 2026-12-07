@@ -6,6 +6,8 @@
 # Reset doesn't touch news, so any broadcast the account has also counts as
 # unread: check the welcome row's own label, never the total (#60). Each row's
 # label is "<title>, unread, tap to open" until it's read.
+# Last, the reminder settings sheet (Profile) closes on one tap while a toast
+# shows (#110).
 appId: host.exp.exponent
 tags:
   - notifications
@@ -123,3 +125,47 @@ tags:
 - takeScreenshot: 11-welcome-read
 - tapOn:
     id: notifications-back
+
+# Reminder settings (Profile): one tap on ✕ closes the sheet even while a toast
+# shows. At full height the toasts covered ✕ and took the tap (#110), so the
+# sheet has no full-height detent: dragging it up must leave ✕ clear.
+- tapOn:
+    id: tab-profile
+    waitToSettleTimeoutMs: 1500
+- scrollUntilVisible:
+    element:
+      id: notify-settings-open
+    direction: DOWN
+- tapOn:
+    id: notify-settings-open
+- extendedWaitUntil:
+    visible:
+      id: notify-settings-close
+    timeout: 5000
+- swipe:
+    start: 50%, 22%
+    end: 50%, 3%
+    duration: 500
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element:
+      id: notify-test
+    direction: DOWN
+# "Reminders are off", or "Reminder in 5 s" when Expo Go may notify.
+- tapOn:
+    id: notify-test
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 500
+- assertVisible: "Reminders are off|Reminder in 5 s"
+- takeScreenshot: 11-reminders-toast
+- tapOn:
+    id: notify-settings-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    notVisible:
+      id: notification-settings
+    timeout: 3000
+- assertVisible:
+    id: notify-settings-open
