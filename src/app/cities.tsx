@@ -63,6 +63,25 @@ export default function CitiesSheet() {
     }
   }, []);
 
+  // Confirmations wait until the sheet closes (#103): toasts sit at the top of
+  // the screen, and once the rename keyboard has pushed the sheet to full height
+  // that is exactly where ✕ is, so a toast would take the tap meant for it.
+  // Errors still toast at once: the player needs to know it didn't work.
+  const confirmations = useRef<{ title: string; description: string }[]>([]);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    const queued = confirmations.current;
+    return () => {
+      closed.current = true;
+      for (const c of queued.splice(0)) toast.success(c.title, { description: c.description });
+    };
+  }, []);
+  const confirm = (title: string, description: string) => {
+    if (closed.current) toast.success(title, { description });
+    else confirmations.current.push({ title, description });
+  };
+
   const price = cityPrice(Math.max(1, s.cities.length));
   const atCap = s.cities.length >= MAX_CITIES;
   const short = price - s.balance;
@@ -111,7 +130,7 @@ export default function CitiesSheet() {
       toast.error('Couldn’t remove the city', { description: cityErrorMessage(res.reason) });
       return;
     }
-    toast.success(`${name} is gone`, { description: 'Its buildings are back in your inventory.' });
+    confirm(`${name} is gone`, 'Its buildings are back in your inventory.');
   };
 
   const clear = async () => {
@@ -126,7 +145,7 @@ export default function CitiesSheet() {
       return;
     }
     haptic.success();
-    toast.success(`${clearing.name} is a fresh lawn`, { description: 'Everything is back in your inventory.' });
+    confirm(`${clearing.name} is a fresh lawn`, 'Everything is back in your inventory.');
     setClearing(null);
   };
 

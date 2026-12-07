@@ -122,6 +122,12 @@ tags:
     id: city-switcher
 - tapOn:
     id: city-rename-1
+# Typing before the field has focus loses the first characters ("Arbor Side").
+- extendedWaitUntil:
+    visible:
+      id: city-name-input-1
+      focused: true
+    timeout: 5000
 - inputText: "Harbor Side"
 - pressKey: Enter
 - extendedWaitUntil:
@@ -130,6 +136,17 @@ tags:
       text: "Harbor Side"
     timeout: 5000
 - takeScreenshot: 10-sheet-renamed
+
+# Full height, where ✕ sits under the top-pinned toasts (#103). The rename's
+# keyboard leaves the sheet there only in some runs; dragging it up makes the
+# clear and delete below always happen at that height.
+- swipe:
+    start: 50%, 33%
+    end: 50%, 4%
+    duration: 500
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 10-sheet-full
 
 # Clear it (not city 0, which keeps what other flows built): a confirm dialog, then the
 # row reads 0 lots and its Clear chip goes away.
@@ -163,7 +180,8 @@ tags:
 - tapOn:
     id: city-delete-1-confirm
     retryTapIfNoChange: false
-# (Not the "is gone" toast: Maestro can take longer than the toast's 4 s to settle this tap.)
+# Its "is gone" toast waits until the sheet closes (#103): at full height a
+# toast would cover the close button and take the tap below.
 - extendedWaitUntil:
     notVisible:
       id: city-row-1
@@ -180,3 +198,6 @@ tags:
 - assertVisible:
     id: city-name
     text: ".*'s Town"
+# The delete toast shows now, over the City screen (only screenshotted: its 4 s
+# can run out while Maestro settles).
+- takeScreenshot: 10-city-deleted
