@@ -3,7 +3,7 @@ import { getItem } from '../data/items';
 import type { Rarity } from '../data/rarity';
 import type { ItemId } from '../data/sets/types';
 import type { PackCard } from '../logic/openPack';
-import { boundsFrom, type CitySummary, type GameData, type Owned, type Placed } from './gameLogic';
+import { boundsFrom, sameBounds, type CitySummary, type GameData, type Owned, type Placed } from './gameLogic';
 import type { ServerNotice } from './notifications';
 
 /** Shape of `get_my_state()` from the database. */
@@ -93,7 +93,14 @@ export function applyServerState<T extends GameData>(
 
   const city = toPlaced(server.city);
 
-  const cities = (server.cities ?? []).map((c) => toCitySummary(c));
+  // A lawn that didn't change keeps its object: the City tab and its map treat
+  // a new `bounds` as a lawn that changed (re-frame, end expand mode), and a
+  // refresh comes with every live nudge.
+  const cities = (server.cities ?? []).map((c) => {
+    const next = toCitySummary(c);
+    const prev = s.cities.find((o) => o.id === next.id)?.bounds;
+    return prev && sameBounds(prev, next.bounds) ? { ...next, bounds: prev } : next;
+  });
   // What stands in the other cities: every placed copy minus this city's own.
   const placedElsewhere: Partial<Record<ItemId, number>> = {};
   if (server.placed) {
