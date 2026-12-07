@@ -68,7 +68,7 @@
     @{ Glob = 'assets/onboarding/**'; Tags = 'onboarding' }
     @{ Glob = 'src/app/{account/**,save-progress.tsx}'; Tags = 'onboarding,account' }
     @{ Glob = 'src/components/{account,reminders}/**'; Tags = 'onboarding,account' }
-    @{ Glob = 'src/app/notification-settings.tsx'; Tags = 'onboarding,account' }
+    @{ Glob = 'src/app/notification-settings.tsx'; Tags = 'onboarding,account,notifications' }
     @{ Glob = 'src/app/(tabs)/profile.tsx'; Tags = 'account' }
     @{ Glob = 'src/app/edit-name.tsx'; Tags = 'account' }
 
