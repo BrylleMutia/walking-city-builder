@@ -36,7 +36,7 @@ const EASE_OUT = Easing.out(Easing.cubic);
 // `useReducedMotion` only returns that constant (no state, no subscription),
 // so reading it outside a component is safe and gives the same answer.
 // eslint-disable-next-line react-hooks/rules-of-hooks
-const REDUCE_MOTION = useReducedMotion();
+export const REDUCE_MOTION = useReducedMotion();
 
 /**
  * Wrap every `entering` animation in this (the builders below already are).

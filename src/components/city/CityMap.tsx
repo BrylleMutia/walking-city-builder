@@ -1,5 +1,5 @@
-import { Canvas, Group, Path, PathOp, Skia, rrect, rect, vec, type SkPath } from '@shopify/react-native-skia';
-import React, { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { Canvas, DashPathEffect, Group, Path, PathOp, Skia, rrect, rect, vec, type SkPath } from '@shopify/react-native-skia';
+import React, { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import {
   GestureDetector,
@@ -13,6 +13,7 @@ import {
   interpolate,
   useDerivedValue,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withSpring,
@@ -27,8 +28,17 @@ import type { ItemId } from '../../data/sets/types';
 import { haptic } from '../../lib/haptics';
 import { depthOrder } from '../../logic/depthOrder';
 import { cityView, keyX, keyY, lotKey, SLAB, TILE, type CityView } from '../../logic/cityGeometry';
-import { inBounds, pathMask, type Bounds, type Placed } from '../../state/gameLogic';
-import { SPRING } from '../../theme/motion';
+import {
+  expandStrip,
+  grownSide,
+  inBounds,
+  pathMask,
+  stripRows,
+  type Bounds,
+  type CitySide,
+  type Placed,
+} from '../../state/gameLogic';
+import { REDUCE_MOTION, SPRING } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { project, shade, type Shape } from '../items/iso';
 import { ItemArt } from '../items/ItemArt';
@@ -97,7 +107,39 @@ interface Props {
   onTileTap: (lot: { x: number; y: number } | null) => void;
   /** Top view: an object was dragged so its anchor moves from one lot to another (same shape there = swap). */
   onMove: (fx: number, fy: number, tx: number, ty: number) => void;
+  /**
+   * The city on screen. The lawn's framing eases and a bought strip rises into
+   * place only while it stays the same city (a switch shows the new one at once).
+   */
+  cityId?: string | null;
+  /**
+   * Expand mode: the sides whose strip of land can be bought, drawn as ghost
+   * strips and framed with the lawn. Taps then only pick a strip (`onGhostTap`).
+   * Keep the same array while it doesn't change.
+   */
+  ghosts?: readonly CitySide[];
+  /** The ghost strip picked for the confirm card. */
+  picked?: CitySide | null;
+  /** Expand mode: a tap on a ghost strip (null anywhere else). */
+  onGhostTap?: (side: CitySide | null) => void;
+  /**
+   * Expand mode: pixels at the bottom covered by its card, framed above. Only
+   * while ghost strips show, so the frame leaves expand mode in one move.
+   */
+  insetBottom?: number;
 }
+
+/** The zoom-1 placement of the drawing in the view: drawing point p lands at (ox, oy) + unit · p. */
+interface Fit {
+  unit: number;
+  ox: number;
+  oy: number;
+}
+
+const NO_SIDES: readonly CitySide[] = [];
+/** How far below its place a new row of land starts (drawing units), and the delay between rows. */
+const RISE = 5;
+const RISE_STAGGER = 70;
 
 const fmt = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -184,6 +226,58 @@ function buildGround(lawn: Bounds) {
   const right = `M${pt(X1, Y0, 0)} L${pt(X1, Y1, 0)} L${pt(X1, Y1, -SLAB)} L${pt(X1, Y0, -SLAB)} Z`;
   return { a, b, left, right };
 }
+
+/** The four edges of a rectangle of lots on the ground. */
+function rectOutline(r: Bounds): string {
+  const pt = (x: number, y: number) => project(x * TILE, y * TILE, 0).map(fmt).join(' ');
+  const [x0, y0, x1, y1] = [r.x, r.y, r.x + r.w, r.y + r.h];
+  return `M${pt(x0, y0)} L${pt(x1, y0)} L${pt(x1, y1)} L${pt(x0, y1)} Z`;
+}
+
+/** The smallest rectangle holding all of them. */
+function union(rects: readonly Bounds[]): Bounds {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  const w = Math.max(...rects.map((r) => r.x + r.w)) - x;
+  const h = Math.max(...rects.map((r) => r.y + r.h)) - y;
+  return { x, y, w, h };
+}
+
+/**
+ * One row of a freshly bought strip: its lots (and slab edge) rise into place
+ * and fade in, `index` rows after the first. Invisible until its spring starts,
+ * so the new land never flashes in at full size.
+ */
+const RisingRow = memo(function RisingRow({
+  ground,
+  index,
+  onDone,
+}: {
+  ground: ReturnType<typeof buildGround>;
+  index: number;
+  onDone?: () => void;
+}) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.set(
+      withDelay(
+        index * RISE_STAGGER,
+        withSpring(1, SPRING.settle, (finished) => {
+          if (finished && onDone) scheduleOnRN(onDone);
+        }),
+      ),
+    );
+  }, [p, index, onDone]);
+  const transform = useDerivedValue(() => [{ translateY: (1 - p.value) * RISE }]);
+  return (
+    <Group transform={transform} opacity={p}>
+      <Path path={ground.left} color={shade(SOIL, 0.08)} />
+      <Path path={ground.right} color={shade(SOIL, -0.15)} />
+      <Path path={ground.a} color={GRASS_A} />
+      <Path path={ground.b} color={GRASS_B} />
+    </Group>
+  );
+});
 
 /**
  * A placed item that springs up out of the ground. Shapes come from the parent
@@ -300,10 +394,32 @@ const Token = memo(function Token({
  * taken lot to swap the two.
  */
 export const CityMap = memo(
-  forwardRef<CityMapHandle, Props>(function CityMap({ placed, bounds, selected, view, onTileTap, onMove }, ref) {
+  forwardRef<CityMapHandle, Props>(function CityMap(
+    { placed, bounds, selected, view, onTileTap, onMove, cityId = null, ghosts, picked = null, onGhostTap, insetBottom = 0 },
+    ref,
+  ) {
     const [size, setSize] = useState({ w: 0, h: 0 });
     const ground = useMemo(() => buildGround(bounds), [bounds]);
     const geo = useMemo(() => cityView(bounds), [bounds]);
+
+    // Ghost strips belong to the lawn they were shown for: once it grows (our
+    // purchase, or another phone's), they're stale, so the frame goes straight
+    // to the new lawn instead of the new lawn plus strips that are about to go.
+    const wantGhosts = !!ghosts && ghosts.length > 0;
+    const [ghostBase, setGhostBase] = useState<Bounds | null>(null);
+    if (wantGhosts && ghostBase === null) setGhostBase(bounds);
+    if (!wantGhosts && ghostBase !== null) setGhostBase(null);
+    const shownGhosts = wantGhosts && (ghostBase ?? bounds) === bounds ? ghosts : NO_SIDES;
+    const strips = useMemo(() => shownGhosts.map((side) => ({ side, rect: expandStrip(bounds, side) })), [shownGhosts, bounds]);
+    const ghostPaths = useMemo(
+      () => strips.map(({ side, rect }) => { const g = buildGround(rect); return { side, fill: g.a + g.b, edge: rectOutline(rect) }; }),
+      [strips],
+    );
+    /** What the zoom-1 view frames: the lawn, plus the ghost strips in expand mode. */
+    const frameGeo = useMemo(
+      () => (strips.length > 0 ? cityView(union([bounds, ...strips.map((g) => g.rect)])) : geo),
+      [strips, bounds, geo],
+    );
     // Worklets read the lawn from here, so a bigger lawn (bought on another
     // phone) applies without re-creating any gesture.
     const geoSV = useSharedValue(geo);
@@ -387,15 +503,80 @@ export const CityMap = memo(
       );
     }, [pulse]);
 
-    // Fit the whole lawn (plus room for tall buildings) into the view, centred.
-    const fit = useMemo(() => {
-      const unit = size.w > 0 ? Math.min((size.w * 0.94) / geo.worldW, (size.h * 0.86) / geo.worldH) : 1;
+    // Fit the whole lawn (plus room for tall buildings) into the view, centred
+    // above any card covering the bottom.
+    const fit = useMemo((): Fit => {
+      const g = frameGeo;
+      const h = Math.max(1, size.h - (strips.length > 0 ? insetBottom : 0));
+      const unit = size.w > 0 ? Math.min((size.w * 0.94) / g.worldW, (h * 0.86) / g.worldH) : 1;
       return {
         unit,
-        ox: size.w / 2 - geo.cx * unit,
-        oy: (size.h - (geo.lawnH + SLAB) * unit) / 2 + 4 * unit - geo.top * unit,
+        ox: size.w / 2 - g.cx * unit,
+        oy: (h - (g.lawnH + SLAB) * unit) / 2 + 4 * unit - g.top * unit,
       };
-    }, [size, geo]);
+    }, [size, frameGeo, strips, insetBottom]);
+
+    // Within one city, a new frame (expand mode on or off, a bought strip)
+    // eases over from the old one, and a strip that was just bought rises in
+    // row by row. Both start while rendering, so the first frame drawn with the
+    // new lawn still shows the old framing and no new land yet.
+    const [seen, setSeen] = useState({ cityId, bounds, fit, size });
+    const [fitAnim, setFitAnim] = useState<{ id: number; from: Fit } | null>(null);
+    const [growth, setGrowth] = useState<{ from: Bounds; to: Bounds; side: CitySide } | null>(null);
+    if (seen.cityId !== cityId || seen.bounds !== bounds || seen.fit !== fit) {
+      const animate = seen.cityId === cityId && seen.size === size && size.w > 0 && !REDUCE_MOTION;
+      if (!animate) {
+        setFitAnim(null);
+        setGrowth(null);
+      } else {
+        if (seen.fit !== fit) setFitAnim({ id: (fitAnim?.id ?? 0) + 1, from: seen.fit });
+        const side = seen.bounds !== bounds ? grownSide(seen.bounds, bounds) : null;
+        if (side) setGrowth({ from: seen.bounds, to: bounds, side });
+      }
+      setSeen({ cityId, bounds, fit, size });
+    }
+
+    // 0 → 1 from `fitAnim.from` to `fit`. `flipId` says which ease `flip` is
+    // running, so until the effect below starts this one, the old frame shows.
+    const flip = useSharedValue(1);
+    const flipId = useSharedValue(0);
+    const fitMoving = useDerivedValue(() => {
+      const q = fitAnim ? (flipId.value === fitAnim.id ? flip.value : 0) : 1;
+      const a = fitAnim?.from ?? fit;
+      return [
+        { translateX: a.ox + (fit.ox - a.ox) * q },
+        { translateY: a.oy + (fit.oy - a.oy) * q },
+        { scale: a.unit + (fit.unit - a.unit) * q },
+      ];
+    });
+    const endFit = (id: number) => setFitAnim((cur) => (cur?.id === id ? null : cur));
+    useEffect(() => {
+      if (!fitAnim) return;
+      const id = fitAnim.id;
+      flip.set(0);
+      flipId.set(id);
+      flip.set(
+        withSpring(1, SPRING.settle, (finished) => {
+          if (finished) scheduleOnRN(endFit, id);
+        }),
+      );
+    }, [fitAnim, flip, flipId]);
+    const fitStatic = useMemo(
+      () => [{ translateX: fit.ox }, { translateY: fit.oy }, { scale: fit.unit }],
+      [fit],
+    );
+
+    const growing = growth && growth.to === bounds ? growth : null;
+    const growthLayers = useMemo(() => {
+      if (!growing) return null;
+      const rows = stripRows(growing.from, growing.side).map((r, i) => ({ ground: buildGround(r), index: i }));
+      // Draw back to front: north and west strips lie behind the old lawn, their farthest row first.
+      const behind = growing.side === 'north' || growing.side === 'west';
+      return { old: buildGround(growing.from), behind, last: rows.length - 1, rows: behind ? [...rows].reverse() : rows };
+    }, [growing]);
+    const endGrowth = useCallback(() => setGrowth(null), []);
+    // The picked strip breathes, softer than the selection (it's a big area).
+    const ghostPulse = useDerivedValue(() => 0.3 + pulse.value * 0.3);
 
     const camera = useDerivedValue(() => [
       { translateX: size.w / 2 + tx.value },
@@ -606,6 +787,12 @@ export const CityMap = memo(
       // The ground point under the tap; lifting the tap by z moves it +z on both plan axes.
       const X = (lx / C + 2 * ly) / 2;
       const Y = (2 * ly - lx / C) / 2;
+      if (strips.length > 0) {
+        const gx = Math.floor(X / TILE);
+        const gy = Math.floor(Y / TILE);
+        onGhostTap?.(strips.find((g) => inBounds(g.rect, gx, gy))?.side ?? null);
+        return;
+      }
       // Front to back over every piece: is the tap inside its box (footprint × art height)?
       for (let i = objects.length - 1; i >= 0; i--) {
         const p = objects[i];
@@ -697,15 +884,35 @@ export const CityMap = memo(
           {size.w > 0 && (
             <Canvas style={{ width: size.w, height: size.h }}>
               <Group transform={camera}>
-                <Group transform={[{ translateX: fit.ox }, { translateY: fit.oy }, { scale: fit.unit }]}>
+                <Group transform={fitAnim ? fitMoving : fitStatic}>
                   <Group transform={fitTop}>
                     <Group transform={groundMorph}>
+                      {growthLayers?.behind &&
+                        growthLayers.rows.map((r) => (
+                          <RisingRow key={r.index} ground={r.ground} index={r.index} onDone={r.index === growthLayers.last ? endGrowth : undefined} />
+                        ))}
                       <Group opacity={sideFaces}>
-                        <Path path={ground.left} color={shade(SOIL, 0.08)} />
-                        <Path path={ground.right} color={shade(SOIL, -0.15)} />
+                        <Path path={(growthLayers?.old ?? ground).left} color={shade(SOIL, 0.08)} />
+                        <Path path={(growthLayers?.old ?? ground).right} color={shade(SOIL, -0.15)} />
                       </Group>
-                      <Path path={ground.a} color={GRASS_A} />
-                      <Path path={ground.b} color={GRASS_B} />
+                      <Path path={(growthLayers?.old ?? ground).a} color={GRASS_A} />
+                      <Path path={(growthLayers?.old ?? ground).b} color={GRASS_B} />
+                      {growthLayers &&
+                        !growthLayers.behind &&
+                        growthLayers.rows.map((r) => (
+                          <RisingRow key={r.index} ground={r.ground} index={r.index} onDone={r.index === growthLayers.last ? endGrowth : undefined} />
+                        ))}
+                      {ghostPaths.map((g) => {
+                        const on = g.side === picked;
+                        return (
+                          <Group key={g.side}>
+                            <Path path={g.fill} color={on ? colors.primary.DEFAULT : colors.mint.deep} opacity={on ? ghostPulse : 0.6} />
+                            <Path path={g.edge} style="stroke" strokeWidth={on ? 0.45 : 0.3} strokeJoin="round" color={on ? colors.primary.dark : colors.primary.DEFAULT}>
+                              {!on && <DashPathEffect intervals={[1.2, 0.9]} />}
+                            </Path>
+                          </Group>
+                        );
+                      })}
                       {paths.map((p) => (
                         <Building key={`${p.x}-${p.y}-${p.itemId}`} shapes={p.shapes} x={p.x} y={p.y} rect={UNIT_RECT} dragFrom={dragFrom} />
                       ))}
