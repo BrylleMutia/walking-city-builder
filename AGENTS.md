@@ -128,6 +128,9 @@ Anthropic's `frontend-design` skill (one `SKILL.md`, no hooks or MCP): guidance 
 ### Deslop (project skill, `.claude/skills/deslop`)
 Cleans the AI slop a branch added (what-comments, needless defensive code, `any` casts, deep nesting, leftovers) and fixes small breaks of §5 conventions, before `gh-pull`. Adapted from Cursor's `deslop` (MIT, credited in the file). It lists what to **keep** on purpose: the lazy native `require`s in try/catch, cache and server-data sanitizers, offline queues, credit and spring-exception comments. Update that list when a new deliberate pattern like these lands. Only lines the branch changed; behaviour stays the same. Overlaps with the built-in `/simplify` (general reuse/efficiency cleanup); deslop is the Stridewood-aware pass.
 
+### Verify Stridewood (project skill, `.claude/skills/verify-stridewood`)
+How to run the app and prove a change works: pick the narrowest check (§7), launch the emulator and Metro, a read-only health check, driving with Maestro (gestures by hand), evidence and cleanup. Claude Code's built-in `run` skill looks for a project skill like this before guessing. It only points to `run.ps1`, `e2e/README.md` and §7, which win where they disagree: when a command or rule there changes, update the skill too. Cursor's `create-verification-skill` (pstack) was reviewed on 2026-12-07 and not used: it would generate a feature map that duplicates the flows and `flow-map.psd1`.
+
 ### User-level web skills (not for this repo)
 Some machines have web-only skills in `~/.claude/skills/` that load in every project. Don't use them here:
 - **`webapp-testing`** (Anthropic, Python Playwright against a local web server): this app has no web build (`react-native-web` isn't installed, so `npm run web` can't render it), and every screen is Skia/gesture-driven, which a DOM-selector script can't see into anyway. Test with the §7 policy instead: Maestro flows and `npm run e2e:shot` on the Android emulator.
