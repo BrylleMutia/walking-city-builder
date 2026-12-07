@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "interface-review": {
+      "commit": "0a657eaee0c43cbc6ec32ccb92abe9a946c972a6",
+      "computedHash": "77008a18d758ea6f18f72f650b3dde6f71522bedfa349d25d548ed5f0b9c3e5a",
+      "installMode": "copy",
+      "skillPath": "skills/interface-review/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "upskill": {
+      "commit": "0a657eaee0c43cbc6ec32ccb92abe9a946c972a6",
+      "computedHash": "4fbebf3823e52e1515645f560cad8ed16e3ad63fd8c741d771f1c5851f497cf7",
+      "installMode": "copy",
+      "skillPath": "skills/upskill/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
