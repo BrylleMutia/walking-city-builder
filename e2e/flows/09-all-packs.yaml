@@ -30,6 +30,26 @@ tags:
     env:
       SET: blossom-gardens
 
+# Back on the set page, the new cards already count as collected (no restart):
+# at least 1 of 13, and the In this set row marks them owned.
+- runFlow:
+    file: shared/open-set.yaml
+    env:
+      SET: blossom-gardens
+- scrollUntilVisible:
+    element:
+      id: set-collected-count
+    direction: DOWN
+- assertVisible:
+    id: set-collected-count
+    text: "([1-9]|1[0-3]) of 13 collected"
+- takeScreenshot: 09-set-owned
+- back
+- extendedWaitUntil:
+    visible:
+      id: tab-index
+    timeout: 5000
+
 # Each pack's cards show up in that set's collection grid (at least 1 of 13
 # distinct items; more when the flow is re-run without a reset). Profile keeps
 # its scroll position: start from Testing, at the bottom, below the grids.
