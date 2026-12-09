@@ -265,15 +265,29 @@ export const PackSession = memo(function PackSession({
     [cards, burst, burstTier, persist, tease, teaseTier, trembleAmt, reduceMotion],
   );
 
+  // The wrapper art is a Skia canvas whose drawing can reach the screen a second or
+  // more after mount (Skia sends it from the busy JS thread), while the pack's labels
+  // and the cards' text are native and show at once (#115). So the pack and its
+  // cards stay hidden until the art is up, and then it drops in.
+  const drawn = useSharedValue(0);
+  const [packShown, setPackShown] = useState(false);
+  useAnimatedReaction(
+    () => drawn.value,
+    (now, before) => {
+      if (now !== 1 || before === 1) return;
+      // Pack physics keep their own springs (theme/motion exception): the drop-in and reveal are the show.
+      enter.value = withSpring(1, { stiffness: 120, damping: 13, mass: 0.9 });
+      scheduleOnRN(setPackShown, true);
+    },
+  );
+
   useEffect(() => {
-    // Pack physics keep their own springs (theme/motion exception): the drop-in and reveal are the show.
-    enter.value = withSpring(1, { stiffness: 120, damping: 13, mass: 0.9 });
     float.value = withRepeat(
       withTiming(1, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
-  }, [enter, float]);
+  }, [float]);
 
   // ── JS-side reactions to animation milestones ────────────────────────────
   const handleOpened = useCallback(() => {
@@ -399,6 +413,7 @@ export const PackSession = memo(function PackSession({
     const hold = 1 - r;
     const fall = (1 - enter.value) * -height * 0.8 + r * height * 0.95;
     return {
+      opacity: drawn.value,
       transform: [
         { translateY: fall + drop.value + (float.value - 0.5) * 9 * hold },
         { perspective: 800 },
@@ -413,6 +428,7 @@ export const PackSession = memo(function PackSession({
     const r = Math.min(1, Math.max(0, reveal.value));
     const hold = 1 - r;
     return {
+      opacity: drawn.value,
       transform: [
         {
           translateY:
@@ -492,8 +508,9 @@ export const PackSession = memo(function PackSession({
             tearing={tearing}
             enabled={packEnabled}
             onTakeCards={pullOut}
+            drawn={drawn}
           />
-          {phase === 'sealed' && <TearGuide width={geo.width} y={geo.tearY} progress={progress} />}
+          {phase === 'sealed' && packShown && <TearGuide width={geo.width} y={geo.tearY} progress={progress} />}
         </View>
       </Animated.View>
 
@@ -538,13 +555,15 @@ export const PackSession = memo(function PackSession({
         })}
 
       <View style={[styles.hud, { bottom: bottomInset + 28 }]} pointerEvents="box-none">
-        {phase === 'sealed' && (
-          <AppText tone="soft" className="text-sm text-center" style={styles.hintLines}>
-            <AppText weight="strong" className="text-sm">
-              Swipe along the top edge, left to right,
-            </AppText>{' '}
-            to tear it open.{'\n'}Press and drag the pack to tilt it.
-          </AppText>
+        {phase === 'sealed' && packShown && (
+          <Animated.View entering={fadeIn()}>
+            <AppText tone="soft" className="text-sm text-center" style={styles.hintLines}>
+              <AppText weight="strong" className="text-sm">
+                Swipe along the top edge, left to right,
+              </AppText>{' '}
+              to tear it open.{'\n'}Press and drag the pack to tilt it.
+            </AppText>
+          </Animated.View>
         )}
         {phase === 'opened' && (
           <AppText tone="soft" className="text-sm text-center" style={styles.hintLines}>

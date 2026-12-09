@@ -7,6 +7,7 @@ import {
   Rect,
   RoundedRect,
   rect,
+  useCanvasRef,
   vec,
 } from '@shopify/react-native-skia';
 import React, { memo, useMemo } from 'react';
@@ -14,6 +15,7 @@ import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import type { CardSet } from '../../data/sets/types';
 import { glareLine, glareOpacity } from '../effects/tilt';
+import { CanvasRecorded, useCanvasReady } from '../effects/useCanvasReady';
 import { flapAngle, type PackGeometry } from './packGeometry';
 
 interface Props {
@@ -23,6 +25,8 @@ interface Props {
   progress: SharedValue<number>;
   tiltX: SharedValue<number>;
   tiltY: SharedValue<number>;
+  /** Set to 1 once the wrapper has drawn its first frame (see useCanvasReady). */
+  drawn: SharedValue<number>;
 }
 
 const GLARE = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)'];
@@ -33,9 +37,11 @@ const GLARE = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,25
  * part that's been torn (left of the cut) and rotated around the cut point.
  * Moving one number — the cut x — is therefore enough to animate the tear.
  */
-export const PackArt = memo(function PackArt({ geo, set, progress, tiltX, tiltY }: Props) {
+export const PackArt = memo(function PackArt({ geo, set, progress, tiltX, tiltY, drawn }: Props) {
   const { width: W, height: H, tearY, crimpH, pad } = geo;
   const w = set.wrapper;
+  const canvas = useCanvasRef();
+  const recorded = useCanvasReady(canvas, drawn);
 
   const attachedClip = useDerivedValue(() => {
     const cut = progress.value * W;
@@ -102,6 +108,7 @@ export const PackArt = memo(function PackArt({ geo, set, progress, tiltX, tiltY 
 
   return (
     <Canvas
+      ref={canvas}
       pointerEvents="none"
       style={{
         position: 'absolute',
@@ -111,6 +118,7 @@ export const PackArt = memo(function PackArt({ geo, set, progress, tiltX, tiltY 
         height: H + pad.top + pad.bottom,
       }}
     >
+      <CanvasRecorded recorded={recorded} />
       <Group transform={[{ translateX: pad.left }, { translateY: pad.top }]}>
         {/* body */}
         <Group clip={geo.bodyPath}>

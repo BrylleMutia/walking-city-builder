@@ -35,6 +35,8 @@ interface Props {
   enabled: SharedValue<boolean>;
   /** Tapping the body of an opened pack takes the cards out. */
   onTakeCards: () => void;
+  /** Set to 1 once the wrapper art has drawn (its labels are native and would show without it). */
+  drawn: SharedValue<number>;
 }
 
 const MODE_NONE = 0;
@@ -52,6 +54,7 @@ export const BoosterPack = memo(function BoosterPack({
   tearing,
   enabled,
   onTakeCards,
+  drawn,
 }: Props) {
   const { width: W, height: H, tearY } = geo;
   // Generous touch target: the flap plus a band below it.
@@ -140,7 +143,7 @@ export const BoosterPack = memo(function BoosterPack({
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View testID="booster-pack" style={[{ width: W, height: H }, pressStyle]}>
-        <PackArt geo={geo} set={set} progress={progress} tiltX={tilt.x} tiltY={tilt.y} />
+        <PackArt geo={geo} set={set} progress={progress} tiltX={tilt.x} tiltY={tilt.y} drawn={drawn} />
 
         <View style={[styles.labels, { top: tearY + H * 0.045 }]} pointerEvents="none">
           <Text style={[styles.kicker, { fontSize: W * 0.052, color: set.wrapper.ink }]}>
