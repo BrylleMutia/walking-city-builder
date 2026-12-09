@@ -18,6 +18,7 @@ executionOrder:
     - 09-all-packs
     - 10-cities
     - 13-stats
+    - 15-pulls
     - 06-components
     - 07-onboarding
     - 14-city-expand
