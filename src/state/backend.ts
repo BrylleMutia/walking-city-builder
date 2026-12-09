@@ -1,6 +1,7 @@
 import { backendConfigured, supabase } from '../lib/supabase';
 import type { CitySide } from './gameLogic';
 import type { ServerCard, ServerCity, ServerState } from './serverState';
+import { toPullPage, type PullPage } from './pullsState';
 import { toPlayerStats, type PlayerStats } from './statsState';
 
 /**
@@ -204,6 +205,23 @@ export function fetchState(cityId: string | null = null): Promise<ServerState> {
 /** All-time stats (every day and pack, not just the cached 30 days). Read-only. */
 export async function getMyStats(): Promise<PlayerStats> {
   return toPlayerStats(await rpc<unknown>(supabase.rpc('get_my_stats')));
+}
+
+/** Cards per pull history page (the server clamps any limit to 1–50). */
+export const PULLS_PAGE_SIZE = 10;
+
+/** One page (0-based) of the player's pulled cards, newest pack first; `setId` keeps one set. Read-only. */
+export async function getMyPulls({ setId, page }: { setId?: string | null; page: number }): Promise<PullPage> {
+  const offset = Math.max(0, Math.floor(page)) * PULLS_PAGE_SIZE;
+  return toPullPage(
+    await rpc<unknown>(
+      supabase.rpc('get_my_pulls', {
+        ...(setId ? { p_set_id: setId } : {}),
+        p_offset: offset,
+        p_limit: PULLS_PAGE_SIZE,
+      }),
+    ),
+  );
 }
 
 export function syncSteps(day: string, steps: number) {
