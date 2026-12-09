@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Canvas } from '@shopify/react-native-skia';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
@@ -152,7 +152,27 @@ export default function ProfileScreen() {
 
       {/* collection */}
       <View className="mt-7">
-        <SectionHeader title="Collection" action={`${owned}/${total} · ${foilsOwned(s)} foil`} />
+        <SectionHeader
+          title="Collection"
+          right={
+            <Tap
+              onPress={() => router.push('/pulls')}
+              haptics="tick"
+              hitSlop={10}
+              testID="open-pulls"
+              className="flex-row items-center bg-primary-soft rounded-chip px-3 py-1.5"
+            >
+              <MaterialCommunityIcons name="history" size={15} color={colors.primary.dark} />
+              <AppText weight="strong" tone="primary" className="text-xs ml-1.5" numberOfLines={1}>
+                Pull history
+              </AppText>
+            </Tap>
+          }
+        />
+        {/* Under the title, not beside it: next to the chip the header overflows at 360 dp. */}
+        <AppText weight="semi" tone="soft" className="text-sm -mt-3 mb-3" testID="collection-total">
+          {owned}/{total} collected · {foilsOwned(s)} foil
+        </AppText>
       </View>
       {PLAYABLE_SETS.map((set, setIndex) => (
         <Card key={set.id} className={`p-3 ${setIndex > 0 ? 'mt-3' : ''}`}>
