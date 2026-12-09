@@ -61,6 +61,10 @@
     @{ Glob = 'src/components/stats/**'; Tags = 'stats' }
     @{ Glob = 'src/{logic/stats,state/statsState}.ts'; Tags = 'stats' }
 
+    # Pull history page.
+    @{ Glob = 'src/app/pulls.tsx'; Tags = 'pack,stats' }
+    @{ Glob = 'src/{logic/pulls,state/pullsState}.ts'; Tags = 'pack,stats' }
+
     # Onboarding and accounts (reminder settings show in both).
     @{ Glob = 'src/app/onboarding/**'; Tags = 'onboarding' }
     @{ Glob = 'src/components/onboarding/**'; Tags = 'onboarding' }
@@ -101,6 +105,7 @@
     '09-all-packs'       = @(141, 116)
     '10-cities'          = @(139, 163)
     '13-stats'           = @(100, 131)
+    '15-pulls'           = @(182, 163)
     '06-components'      = @(99, 101)
     '07-onboarding'      = @(137, 192)
     '14-city-expand'     = @(200, 215)

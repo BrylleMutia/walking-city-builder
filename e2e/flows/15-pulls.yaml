@@ -1,0 +1,123 @@
+# Profile -> Collection -> "Pull history" (#95): buys two Cozy Downtown packs
+# and then a Neon Harbor pack, so there are pulls from two sets, more than one
+# page (10 a page) and the newest pack on top. Checks the first row, the page
+# count, Next / Previous and the set filter. Date formats, read-outs and page
+# maths are in src/logic/pulls.test.ts; the server's paging in #94.
+appId: host.exp.exponent
+tags:
+  - pack
+  - stats
+---
+- runFlow: shared/ensure-open.yaml
+
+# Three packs: 300 + 300 + 500 Wood.
+- runFlow:
+    file: shared/ensure-wood.yaml
+    env:
+      MIN: "1100"
+- runFlow:
+    file: shared/buy-and-close-pack.yaml
+    env:
+      SET: cozy-downtown
+- runFlow:
+    file: shared/buy-and-close-pack.yaml
+    env:
+      SET: cozy-downtown
+- runFlow:
+    file: shared/buy-and-close-pack.yaml
+    env:
+      SET: neon-harbor
+
+# Profile keeps its scroll position: go to the bottom (Testing), then back up
+# to the Collection header.
+- tapOn:
+    id: tab-profile
+    waitToSettleTimeoutMs: 1500
+- scrollUntilVisible:
+    element:
+      id: reset-data
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: open-pulls
+    direction: UP
+    visibilityPercentage: 100
+- tapOn:
+    id: open-pulls
+- assertVisible: "Pull history"
+
+# Page 1, newest pack first: the Neon Harbor pack just bought.
+- extendedWaitUntil:
+    visible:
+      id: pull-row-0
+    timeout: 15000
+- assertVisible:
+    id: pull-row-0
+    text: ".*Neon Harbor"
+- assertVisible:
+    id: pull-row-9
+- assertVisible:
+    id: pulls-page
+    text: "Page 1 of ([2-9]|[1-9][0-9]+)"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15-pulls-page-1
+
+# Next -> page 2, Previous -> back to page 1 (kept in memory: no reload).
+- scrollUntilVisible:
+    element:
+      id: pulls-next
+    direction: DOWN
+- tapOn:
+    id: pulls-next
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: pulls-page
+      text: "Page 2 of .*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: pull-row-0
+    timeout: 15000
+- takeScreenshot: 15-pulls-page-2
+- tapOn:
+    id: pulls-prev
+    retryTapIfNoChange: false
+- assertVisible:
+    id: pulls-page
+    text: "Page 1 of .*"
+- assertVisible:
+    id: pull-row-0
+    text: ".*Neon Harbor"
+
+# The Cozy Downtown filter starts again at page 1 with only that set.
+- scrollUntilVisible:
+    element:
+      id: pulls-filter-cozy-downtown
+    direction: UP
+- tapOn:
+    id: pulls-filter-cozy-downtown
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: pull-row-0
+      text: ".*Cozy Downtown"
+    timeout: 15000
+- assertVisible:
+    id: pulls-page
+    text: "Page 1 of .*"
+- takeScreenshot: 15-pulls-filter-cozy
+
+# Back to All: the Neon Harbor pack on top again.
+- tapOn:
+    id: pulls-filter-all
+    retryTapIfNoChange: false
+- assertVisible:
+    id: pull-row-0
+    text: ".*Neon Harbor"
+
+- tapOn:
+    id: pulls-back
+- assertVisible:
+    id: open-pulls
