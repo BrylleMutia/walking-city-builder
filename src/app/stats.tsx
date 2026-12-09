@@ -12,6 +12,7 @@ import { MonthsChart, monthsKey } from '../components/stats/MonthsChart';
 import { PullsByRarity } from '../components/stats/PullsByRarity';
 import { StepsChart } from '../components/stats/StepsChart';
 import { Card, IconButton, SectionHeader, formatNumber, type FeatherName } from '../components/ui/kit';
+import { ProgressBar } from '../components/ui/ProgressBar';
 import { Screen } from '../components/ui/Screen';
 import { Tap } from '../components/ui/Tap';
 import { WoodIcon } from '../components/ui/WoodIcon';
@@ -110,7 +111,7 @@ export default function StatsScreen() {
               {formatNumber(level.toNext)} steps to level {level.level + 1}
             </AppText>
           </View>
-          <ProgressBar pct={level.pct} />
+          <ProgressBar pct={level.pct} className="mt-2" />
         </Card>
 
         <AppText weight="strong" tone="soft" className="text-sm mt-5 mb-3">
@@ -172,7 +173,7 @@ export default function StatsScreen() {
                   </AppText>
                 </View>
               </View>
-              <ProgressBar pct={set.total ? set.collected / set.total : 0} />
+              <ProgressBar pct={set.total ? set.collected / set.total : 0} className="mt-2" />
             </View>
           ))}
         </Card>
@@ -255,16 +256,6 @@ function StreakBadge({ days }: { days: number }) {
         {/* A goal day today or yesterday starts one; "0-day streak" would read as a scolding. */}
         {days > 0 ? `${days}-day streak` : 'Start a streak'}
       </AppText>
-    </View>
-  );
-}
-
-function ProgressBar({ pct }: { pct: number }) {
-  // A sliver even at 0, so the bar reads as a track waiting to fill, not a missing element.
-  const width = `${Math.max(3, Math.min(1, pct) * 100)}%` as const;
-  return (
-    <View className="h-2 rounded-full bg-line mt-2 overflow-hidden">
-      <View className="h-2 rounded-full bg-primary" style={{ width }} />
     </View>
   );
 }

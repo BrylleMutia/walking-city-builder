@@ -1,3 +1,4 @@
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Canvas, Circle, Group, LinearGradient, Oval, Path, Rect, vec } from '@shopify/react-native-skia';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -18,13 +19,21 @@ import {
   formatNumber,
 } from '../../components/ui/kit';
 import { Popover } from '../../components/ui/Popover';
+import { ProgressBar } from '../../components/ui/ProgressBar';
 import { Tap } from '../../components/ui/Tap';
 import { toast } from '../../components/ui/toast';
 import { RARITY_COLOR, RARITY_LABEL, RARITY_ORDER, RARITY_WEIGHTS, FOIL_CHANCE } from '../../data/rarity';
 import { getListing, type SetListing } from '../../data/sets';
 import type { ItemDef } from '../../data/sets/types';
 import { buyErrorMessage } from '../../state/messages';
-import { collectedCount, isSetComplete, stepsForWood } from '../../state/gameLogic';
+import {
+  collectedCount,
+  isSetComplete,
+  ownedA11yLabel,
+  ownedLabel,
+  stepsForWood,
+  type Owned,
+} from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { cardShadow, colors } from '../../theme/tokens';
 
@@ -35,6 +44,7 @@ export default function SetDetailScreen() {
   const { width } = useWindowDimensions();
   const balance = useGameStore((s) => s.balance);
   const collection = useGameStore((s) => s.collection);
+  const collected = listing?.set ? collectedCount({ collection }, listing.set) : 0;
   const buyPack = useGameStore((s) => s.buyPack);
   const cloud = useGameStore((s) => s.cloud);
   const [buying, setBuying] = useState(false);
@@ -134,14 +144,16 @@ export default function SetDetailScreen() {
 
         {live && listing.set && (
           <View className="mt-6">
-            <View className="px-6 flex-row items-center justify-between mb-3">
-              <AppText weight="heavy" className="text-base">
-                In this set
-              </AppText>
-              <AppText tone="soft" className="text-xs">
-                {collectedCount({ collection }, listing.set)} of{' '}
-                {listing.set.items.length} collected
-              </AppText>
+            <View className="px-6 mb-3">
+              <View className="flex-row items-center justify-between">
+                <AppText weight="heavy" className="text-base">
+                  In this set
+                </AppText>
+                <AppText tone="soft" className="text-xs" testID="set-collected-count">
+                  {collected} of {listing.set.items.length} collected
+                </AppText>
+              </View>
+              <ProgressBar pct={collected / listing.set.items.length} className="mt-2" />
             </View>
             <ScrollView
               horizontal
@@ -152,7 +164,7 @@ export default function SetDetailScreen() {
                 <ItemTile
                   key={item.id}
                   item={item}
-                  owned={collection[item.id]?.count ?? 0}
+                  owned={collection[item.id]}
                   poolSize={listing.set!.items.filter((i) => i.rarity === item.rarity).length}
                 />
               ))}
@@ -242,20 +254,45 @@ function OddsTable() {
   );
 }
 
-function ItemTile({ item, owned, poolSize }: { item: ItemDef; owned: number; poolSize: number }) {
+function ItemTile({ item, owned, poolSize }: { item: ItemDef; owned: Owned | undefined; poolSize: number }) {
   const c = RARITY_COLOR[item.rarity];
   const chance = (RARITY_WEIGHTS[item.rarity] / poolSize) * 100;
+  const badge = ownedLabel(owned);
+  const foils = owned?.foil ?? 0;
   return (
-    <View className="bg-card rounded-tile p-2" style={[cardShadow, { width: 128 }]}>
-      <View className="rounded-chip overflow-hidden" style={{ height: 104, backgroundColor: c.light + '66' }}>
-        <Canvas style={{ width: 112, height: 104 }}>
+    <View
+      className="bg-card rounded-tile p-2"
+      style={[cardShadow, { width: 128 }]}
+      accessible
+      accessibilityLabel={ownedA11yLabel(item, owned)}
+      testID={`set-item-${item.id}`}
+    >
+      {/* A missing item keeps its art in view (it's what the next pack could bring) but faded on plain
+          grey, so the gaps stand out from the tinted, owned tiles at a glance. */}
+      <View
+        className="rounded-chip overflow-hidden"
+        style={{ height: 104, backgroundColor: badge ? c.light + '66' : colors.line }}
+      >
+        <Canvas style={{ width: 112, height: 104, opacity: badge ? 1 : 0.4 }}>
           <ItemArt id={item.id} x={6} y={6} width={100} height={92} />
         </Canvas>
-        {owned > 0 && (
-          <View className="absolute top-1.5 right-1.5 bg-primary rounded-full px-1.5 py-0.5">
+        {badge ? (
+          <View className="absolute top-1.5 right-1.5 bg-primary rounded-full pl-1 pr-1.5 py-0.5 flex-row items-center">
+            <Feather name="check" size={10} color={colors.card} style={{ marginRight: 2 }} />
             <AppText weight="heavy" tone="white" className="text-[10px]">
-              ×{owned}
+              {badge}
             </AppText>
+          </View>
+        ) : (
+          <View className="absolute top-1.5 right-1.5 bg-card rounded-full px-1.5 py-0.5">
+            <AppText weight="strong" tone="soft" className="text-[10px]">
+              Not yet
+            </AppText>
+          </View>
+        )}
+        {foils > 0 && (
+          <View className="absolute top-1.5 left-1.5 bg-card rounded-full w-5 h-5 items-center justify-center">
+            <MaterialCommunityIcons name="star-four-points" size={11} color={colors.sky.dark} />
           </View>
         )}
       </View>

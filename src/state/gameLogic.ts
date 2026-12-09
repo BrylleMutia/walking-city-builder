@@ -1,6 +1,6 @@
 import { cellsOf, getItem, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
 import { DEFAULT_AVATAR, type AvatarId } from '../data/avatars';
-import type { CardSet, ItemId } from '../data/sets/types';
+import type { CardSet, ItemDef, ItemId } from '../data/sets/types';
 
 /** Pure game rules. No React, no storage: easy to test and to reason about. */
 
@@ -681,6 +681,31 @@ export function uniqueOwned(s: Pick<GameData, 'collection'>): number {
 /** Distinct items of `set` the player owns at least one card of ("8 of 13 collected"). */
 export function collectedCount(s: Pick<GameData, 'collection'>, set: Pick<CardSet, 'items'>): number {
   return set.items.filter((i) => (s.collection[i.id]?.count ?? 0) > 0).length;
+}
+
+/**
+ * The set page's "owned" badge ("×N"), or null when none is owned. N is `Owned.count`, what can
+ * be placed: cards for buildings and props, tiles for paths (two Cobblestone cards read "×8").
+ * The read-out says "tiles" for paths; foils get their own mark.
+ */
+export function ownedLabel(owned: Owned | undefined): string | null {
+  const n = owned?.count ?? 0;
+  return n > 0 ? `×${n}` : null;
+}
+
+/** What a screen reader says for a set page tile: "Ferris Wheel, legendary, owned, 1 foil". */
+export function ownedA11yLabel(
+  item: Pick<ItemDef, 'name' | 'rarity' | 'kind'>,
+  owned: Owned | undefined,
+): string {
+  const n = owned?.count ?? 0;
+  if (n <= 0) return `${item.name}, ${item.rarity}, not collected yet`;
+  const parts = [item.name, item.rarity, 'owned'];
+  if (item.kind === 'path') parts.push(n === 1 ? '1 tile' : `${n} tiles`);
+  else if (n > 1) parts.push(`${n} cards`);
+  const foils = owned?.foil ?? 0;
+  if (foils > 0) parts.push(foils === 1 ? '1 foil' : `${foils} foils`);
+  return parts.join(', ');
 }
 
 /** Every item of the set owned: the Shop banner and set page show a "Completed" tag. */
