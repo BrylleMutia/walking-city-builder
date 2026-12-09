@@ -133,6 +133,7 @@ export type Database = {
       expand_city: { Args: { p_city_id: string; p_side: string }; Returns: Json }
       forget_push_tokens: { Args: { p_secret: string; p_tokens: string[] }; Returns: number }
       get_city: { Args: { p_city_id: string }; Returns: Json }
+      get_my_pulls: { Args: { p_limit?: number; p_offset?: number; p_set_id?: string }; Returns: Json }
       get_my_state: { Args: { p_city_id?: string; p_since?: string }; Returns: Json }
       get_my_stats: { Args: never; Returns: Json }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: number }
