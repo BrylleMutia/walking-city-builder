@@ -277,31 +277,30 @@ describe('collection and city', () => {
     const twoStreets = addCards(initialData(), [card('cobblestone-street'), card('cobblestone-street')]);
 
     it('counts cards for buildings and props', () => {
-      expect(ownedLabel(bakery, { count: 1, foil: 0 })).toBe('×1');
-      expect(ownedLabel(bakery, owned.collection.bakery)).toBe('×2');
+      expect(ownedLabel({ count: 1, foil: 0 })).toBe('×1');
+      expect(ownedLabel(owned.collection.bakery)).toBe('×2');
       expect(ownedA11yLabel(bakery, { count: 1, foil: 0 })).toBe('Bakery, uncommon, owned');
       expect(ownedA11yLabel(bakery, { count: 3, foil: 0 })).toBe('Bakery, uncommon, owned, 3 cards');
     });
 
-    it('counts tiles, not cards, for paths', () => {
-      // Two 4-tile cards are 8 tiles: never "×8", as if 8 cards were pulled.
+    it('counts tiles for paths, and says so in the read-out', () => {
+      // Two 4-tile cards are 8 placeable tiles: the badge reads ×8 like any other count.
       expect(twoStreets.collection['cobblestone-street']).toEqual({ count: 8, foil: 0 });
-      expect(ownedLabel(street, twoStreets.collection['cobblestone-street'])).toBe('8 tiles');
-      expect(ownedLabel(street, { count: 1, foil: 0 })).toBe('1 tile');
+      expect(ownedLabel(twoStreets.collection['cobblestone-street'])).toBe('×8');
       expect(ownedA11yLabel(street, twoStreets.collection['cobblestone-street'])).toBe(
         'Cobblestone Street, common, owned, 8 tiles',
       );
     });
 
     it('has no badge for an item not owned', () => {
-      expect(ownedLabel(bakery, undefined)).toBeNull();
-      expect(ownedLabel(street, { count: 0, foil: 0 })).toBeNull();
+      expect(ownedLabel(undefined)).toBeNull();
+      expect(ownedLabel({ count: 0, foil: 0 })).toBeNull();
       expect(ownedA11yLabel(bakery, undefined)).toBe('Bakery, uncommon, not collected yet');
       expect(ownedA11yLabel(street, { count: 0, foil: 0 })).toBe('Cobblestone Street, common, not collected yet');
     });
 
     it('says foils in the read-out, never in the badge', () => {
-      expect(ownedLabel(bakery, { count: 1, foil: 1 })).toBe('×1');
+      expect(ownedLabel({ count: 1, foil: 1 })).toBe('×1');
       expect(ownedA11yLabel(bakery, { count: 1, foil: 1 })).toBe('Bakery, uncommon, owned, 1 foil');
       expect(ownedA11yLabel(bakery, owned.collection.bakery)).toBe('Bakery, uncommon, owned, 2 cards, 1 foil');
       expect(ownedA11yLabel(street, { count: 8, foil: 2 })).toBe('Cobblestone Street, common, owned, 8 tiles, 2 foils');

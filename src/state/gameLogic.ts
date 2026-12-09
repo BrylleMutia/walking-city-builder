@@ -684,15 +684,13 @@ export function collectedCount(s: Pick<GameData, 'collection'>, set: Pick<CardSe
 }
 
 /**
- * The set page's "owned" badge, or null when none is owned. `Owned.count` is placeable
- * tiles, so a path reads "8 tiles" (two Cobblestone cards), never "×8" as if it were 8 cards;
- * buildings and props are one tile per card and read "×N". Foils get their own mark.
+ * The set page's "owned" badge ("×N"), or null when none is owned. N is `Owned.count`, what can
+ * be placed: cards for buildings and props, tiles for paths (two Cobblestone cards read "×8").
+ * The read-out says "tiles" for paths; foils get their own mark.
  */
-export function ownedLabel(item: Pick<ItemDef, 'kind'>, owned: Owned | undefined): string | null {
+export function ownedLabel(owned: Owned | undefined): string | null {
   const n = owned?.count ?? 0;
-  if (n <= 0) return null;
-  if (item.kind === 'path') return n === 1 ? '1 tile' : `${n} tiles`;
-  return `×${n}`;
+  return n > 0 ? `×${n}` : null;
 }
 
 /** What a screen reader says for a set page tile: "Ferris Wheel, legendary, owned, 1 foil". */

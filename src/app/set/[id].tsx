@@ -257,7 +257,7 @@ function OddsTable() {
 function ItemTile({ item, owned, poolSize }: { item: ItemDef; owned: Owned | undefined; poolSize: number }) {
   const c = RARITY_COLOR[item.rarity];
   const chance = (RARITY_WEIGHTS[item.rarity] / poolSize) * 100;
-  const badge = ownedLabel(item, owned);
+  const badge = ownedLabel(owned);
   const foils = owned?.foil ?? 0;
   return (
     <View
