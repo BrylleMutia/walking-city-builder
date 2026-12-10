@@ -689,17 +689,21 @@ describe('loop feedback (badge, pack summary, goal, next pack)', () => {
 
   it('marks first-time pulls and counts set progress, once per item', () => {
     const set = { items: [{ id: 'bakery' }, { id: 'lamp-post' }, { id: 'bookshop' }] } as never;
+    const pity = { before: { sinceLegendary: 3, sinceEpic: 3 }, after: { sinceLegendary: 4, sinceEpic: 4 }, guaranteed: null };
     const before = addCards(initialData(), [card('bakery')]).collection;
-    const news = packNews(before, [card('bakery'), card('lamp-post'), card('lamp-post'), card('corner-cafe')], set);
+    const news = packNews(before, [card('bakery'), card('lamp-post'), card('lamp-post'), card('corner-cafe')], set, pity);
     expect([...news.newIds].sort()).toEqual(['corner-cafe', 'lamp-post']);
     expect([news.before, news.after, news.total, news.completed]).toEqual([1, 2, 3, false]);
-    const done = packNews(addCards(initialData(), [card('bakery'), card('lamp-post')]).collection, [card('bookshop')], set);
+    // The meter rides along for the summary (#123).
+    expect(news.pity).toEqual(pity);
+    const done = packNews(addCards(initialData(), [card('bakery'), card('lamp-post')]).collection, [card('bookshop')], set, pity);
     expect(done.completed).toBe(true);
     // A set that was already complete isn't "completed" again.
     const again = packNews(
       addCards(initialData(), [card('bakery'), card('lamp-post'), card('bookshop')]).collection,
       [card('bookshop')],
       set,
+      pity,
     );
     expect(again.completed).toBe(false);
   });

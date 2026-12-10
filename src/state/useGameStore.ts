@@ -12,6 +12,7 @@ import { setHapticsEnabled } from '../lib/haptics';
 import { askPermission, permissionStatus, pushSupported, pushToken } from '../lib/notify';
 import { setSoundEnabled } from '../lib/sound';
 import type { PackCard } from '../logic/openPack';
+import { packPity, pityOf } from '../logic/pity';
 import { pushPending, pushWanted, type PushSent } from '../logic/push';
 import { DEFAULT_NOTIFY, type NotifySettings } from '../logic/reminders';
 import * as api from './backend';
@@ -19,7 +20,7 @@ import { BackendError, type BackendReason } from './backend';
 import { CACHE_VERSION, migrateCache, sanitizeCache, toCache } from './cache';
 import * as G from './gameLogic';
 import { markRead, mergeServerNotices, type Notice } from './notifications';
-import { applyServerState, toCitySummary, toPackCards, toPlaced, type ServerState } from './serverState';
+import { applyServerState, toBuyPity, toCitySummary, toPackCards, toPlaced, type ServerState } from './serverState';
 import { requestReschedule } from './reminderSync';
 import { resyncSteps } from './stepResync';
 import type { PlayerStats } from './statsState';
@@ -820,7 +821,8 @@ export const useGameStore = create<GameStore>()(
             localGen++;
             const cards = toPackCards(res.cards);
             set((cur) => {
-              const news = G.packNews(cur.collection, cards, listing.set!);
+              const pity = packPity(pityOf(cur.pity, setId), cards.map((c) => c.rarity), toBuyPity(res.pity));
+              const news = G.packNews(cur.collection, cards, listing.set!, pity);
               // Mirror what the server granted, so the city updates without a reload.
               const collection = { ...cur.collection };
               for (const c of cards) {
@@ -834,6 +836,7 @@ export const useGameStore = create<GameStore>()(
                 balance: res.balance,
                 collection,
                 packsOpened: cur.packsOpened + 1,
+                pity: { ...cur.pity, [setId]: pity.after },
                 pendingPack: { setId, cards, nonce: (cur.pendingPack?.nonce ?? 0) + 1, news },
                 // A purchase ends the pack-ready stretch: the next affordable pack gets its own reminder.
                 packReadyNotified: false,

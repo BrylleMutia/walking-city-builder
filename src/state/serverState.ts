@@ -3,6 +3,7 @@ import { getItem } from '../data/items';
 import type { Rarity } from '../data/rarity';
 import type { ItemId } from '../data/sets/types';
 import type { PackCard } from '../logic/openPack';
+import { cleanPity, pityBySet, type Pity, type PityBySet, type PityGuarantee } from '../logic/pity';
 import { boundsFrom, sameBounds, type CitySummary, type GameData, type Owned, type Placed } from './gameLogic';
 import type { ServerNotice } from './notifications';
 
@@ -32,6 +33,19 @@ export interface ServerState {
   placed?: Record<string, number>;
   /** Newest 50, newest first. Servers from before the `notifications` migration don't send it. */
   notifications?: ServerNotice[];
+  /** Legendary meter per active set. Servers from before `pack_pity` don't send it. */
+  pity?: Record<string, ServerPity>;
+}
+
+/** One set's meter as `get_my_state` sends it. */
+export interface ServerPity {
+  since_legendary: number;
+  since_epic: number;
+}
+
+/** `buy_pack`'s `pity`: the counts after this pack, and the guarantee that forced its last card. */
+export interface ServerBuyPity extends ServerPity {
+  guaranteed: 'legendary' | 'epic' | null;
 }
 
 /** One city as `get_my_state` and `create_city` send it. The lawn fields came with `city_expansion`. */
@@ -122,6 +136,8 @@ export function applyServerState<T extends GameData>(
     historyGoals,
     collection,
     city,
+    // An older server sends no meter: keep the cached one.
+    pity: server.pity !== undefined ? toPityBySet(server.pity) : s.pity,
     // An older server knows one city only: keep what we have (nothing).
     ...(server.cities ? { cities, activeCityId: server.city_id ?? null, placedElsewhere } : {}),
     ...(p
@@ -166,4 +182,18 @@ export function toPackCards(cards: ServerCard[]): PackCard[] {
       if (!item) return [];
       return [{ uid: `${c.position}-${c.item_id}`, item, rarity: c.rarity as Rarity, foil: c.foil }];
     });
+}
+
+/** `get_my_state`'s meters: broken counts read as 0 and are clamped, unknown sets dropped. */
+export const toPityBySet = (raw: unknown): PityBySet => pityBySet(raw, ['since_legendary', 'since_epic']);
+
+/** `buy_pack`'s `pity`, or null when the answer has none (the counts then follow from the cards). */
+export function toBuyPity(raw: unknown): { after: Pity; guaranteed: PityGuarantee } | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const p = raw as Record<string, unknown>;
+  const g = p.guaranteed;
+  return {
+    after: cleanPity(p.since_legendary, p.since_epic),
+    guaranteed: g === 'legendary' || g === 'epic' ? g : null,
+  };
 }

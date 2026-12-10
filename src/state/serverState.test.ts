@@ -1,5 +1,5 @@
 import { initialData } from './gameLogic';
-import { applyServerState, toPackCards, type ServerState } from './serverState';
+import { applyServerState, toBuyPity, toPackCards, toPityBySet, type ServerState } from './serverState';
 
 const server: ServerState = {
   profile: {
@@ -135,9 +135,58 @@ describe('applyServerState', () => {
     expect(applyServerState(local, server, '2026-11-17').stepsToday).toBe(800);
   });
 
+  it('takes the Legendary meter per set, or keeps the cached one from an older server', () => {
+    const local = { ...initialData('2026-11-17'), pity: { 'neon-harbor': { sinceLegendary: 2, sinceEpic: 2 } } };
+    expect(applyServerState(local, server, '2026-11-17').pity).toEqual(local.pity);
+    const withPity = {
+      ...server,
+      pity: { 'cozy-downtown': { since_legendary: 9, since_epic: 1 }, 'neon-harbor': { since_legendary: 0, since_epic: 0 } },
+    };
+    expect(applyServerState(local, withPity, '2026-11-17').pity).toEqual({
+      'cozy-downtown': { sinceLegendary: 9, sinceEpic: 1 },
+      'neon-harbor': { sinceLegendary: 0, sinceEpic: 0 },
+    });
+  });
+
   it('keeps local values when the profile is missing', () => {
     const s = applyServerState(initialData('2026-11-17'), { ...server, profile: null }, '2026-11-17');
     expect(s.balance).toBe(initialData().balance);
+  });
+});
+
+describe('toPityBySet', () => {
+  it('reads broken counts as 0, clamps to the caps and drops sets this build does not ship', () => {
+    expect(
+      toPityBySet({
+        'cozy-downtown': { since_legendary: 30, since_epic: -1 },
+        'neon-harbor': { since_legendary: '4', since_epic: 2.5 },
+        'blossom-gardens': 'lots',
+        'future-set': { since_legendary: 3, since_epic: 3 },
+      }),
+    ).toEqual({
+      'cozy-downtown': { sinceLegendary: 12, sinceEpic: 0 },
+      'neon-harbor': { sinceLegendary: 0, sinceEpic: 2 },
+    });
+    expect(toPityBySet(null)).toEqual({});
+    expect(toPityBySet([])).toEqual({});
+  });
+});
+
+describe('toBuyPity', () => {
+  it("reads buy_pack's counts after the pack and its guarantee", () => {
+    expect(toBuyPity({ since_legendary: 0, since_epic: 0, guaranteed: 'legendary' })).toEqual({
+      after: { sinceLegendary: 0, sinceEpic: 0 },
+      guaranteed: 'legendary',
+    });
+    expect(toBuyPity({ since_legendary: 5, since_epic: 9, guaranteed: 'mythic' })).toEqual({
+      after: { sinceLegendary: 5, sinceEpic: 5 },
+      guaranteed: null,
+    });
+  });
+
+  it('is null when the answer has no meter (the cards decide then)', () => {
+    expect(toBuyPity(undefined)).toBeNull();
+    expect(toBuyPity('pity')).toBeNull();
   });
 });
 

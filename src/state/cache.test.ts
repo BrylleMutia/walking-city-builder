@@ -274,7 +274,7 @@ describe('migrateCache', () => {
       cityTiles: { [HARBOR]: [{ itemId: 'bakery', x: 0, y: 0 }] },
     };
     const out = migrateCache(v13, 13, TODAY);
-    expect(CACHE_VERSION).toBe(14);
+    expect(CACHE_VERSION).toBe(15);
     expect(out.cities.map((c) => [c.bounds, c.expansions])).toEqual([
       [{ x: 0, y: 0, w: 16, h: 16 }, 0],
       [{ x: 0, y: 0, w: 16, h: 16 }, 0],
@@ -434,6 +434,20 @@ describe('migrateCache', () => {
     // A broken entry reads as "never loaded"; broken fields inside one are repaired one by one.
     expect(sanitizeCache({ allTimeStats: 'lots' }, TODAY).allTimeStats).toBeNull();
     expect(sanitizeCache({ allTimeStats: { ...ALL_TIME, foils: -1 } }, TODAY).allTimeStats).toEqual({ ...ALL_TIME, foils: 0 });
+  });
+
+  it('adds the v15 Legendary meter, at zero until the next sync', () => {
+    const pity = { 'neon-harbor': { sinceLegendary: 7, sinceEpic: 2 } };
+    expect(migrateCache({ ...initialData(TODAY), pity }, 14, TODAY).pity).toEqual({});
+    expect(migrateCache({ ...initialData(TODAY), pity }, CACHE_VERSION, TODAY).pity).toEqual(pity);
+    // Broken counts read as 0 and are clamped; unknown sets and broken entries are dropped.
+    expect(
+      sanitizeCache(
+        { pity: { 'cozy-downtown': { sinceLegendary: 13, sinceEpic: 'x' }, 'old-set': { sinceLegendary: 1, sinceEpic: 1 }, 'neon-harbor': 3 } },
+        TODAY,
+      ).pity,
+    ).toEqual({ 'cozy-downtown': { sinceLegendary: 12, sinceEpic: 0 } });
+    expect(sanitizeCache({ pity: 'full' }, TODAY).pity).toEqual({});
   });
 
   it('repairs broken reminder settings', () => {

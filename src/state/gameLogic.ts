@@ -1,6 +1,7 @@
 import { cellsOf, getItem, isWalkable, sameFootprint, tilesPerCard } from '../data/items';
 import { DEFAULT_AVATAR, type AvatarId } from '../data/avatars';
 import type { CardSet, ItemDef, ItemId } from '../data/sets/types';
+import type { PackPity, PityBySet } from '../logic/pity';
 
 /** Pure game rules. No React, no storage: easy to test and to reason about. */
 
@@ -76,6 +77,8 @@ export interface GameData {
    */
   placedElsewhere: Partial<Record<ItemId, number>>;
   packsOpened: number;
+  /** The Legendary meter per set (the server's counts, `logic/pity.ts`). Missing = never bought. */
+  pity: PityBySet;
 }
 
 /** The size of a new city: must match the server's `game_config.grid_size`. */
@@ -139,6 +142,7 @@ export function initialData(today: string = dayKey()): GameData {
     activeCityId: null,
     placedElsewhere: {},
     packsOpened: 0,
+    pity: {},
   };
 }
 
@@ -737,12 +741,15 @@ export interface PackNews {
   total: number;
   /** This pack finished the set. */
   completed: boolean;
+  /** The set's Legendary meter before and after this pack (the summary's meter, #123). */
+  pity: PackPity;
 }
 
 export function packNews(
   collectionBefore: GameData['collection'],
   cards: readonly { item: { id: ItemId } }[],
   set: Pick<CardSet, 'items'>,
+  pity: PackPity,
 ): PackNews {
   const newIds = new Set<ItemId>();
   for (const c of cards) {
@@ -751,7 +758,7 @@ export function packNews(
   const before = collectedCount({ collection: collectionBefore }, set);
   const after = before + set.items.filter((i) => newIds.has(i.id)).length;
   const total = set.items.length;
-  return { newIds, before, after, total, completed: total > 0 && before < total && after === total };
+  return { newIds, before, after, total, completed: total > 0 && before < total && after === total, pity };
 }
 
 /** Today's steps reached the goal and today's celebration hasn't played yet. */

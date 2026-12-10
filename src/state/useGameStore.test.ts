@@ -546,6 +546,7 @@ describe('sign out', () => {
       stepsToday: 700,
       packsOpened: 3,
       city: [{ itemId: 'lamp-post', x: 5, y: 5 }],
+      pity: { 'neon-harbor': { sinceLegendary: 9, sinceEpic: 1 } },
       profilePending: false,
     });
   });
@@ -577,6 +578,8 @@ describe('sign out', () => {
       // Device settings aren't account data.
       hapticsOn: false,
     });
+    // The new guest's meter starts at zero (toMatchObject would accept any object for {}).
+    expect(useGameStore.getState().pity).toEqual({});
   });
 
   it('sends a queued profile change before signing out', async () => {
@@ -1231,5 +1234,56 @@ describe('push token', () => {
     );
     expect(mocked.registerPushToken).toHaveBeenCalledWith(TOKEN, expect.any(String), false);
     expect(useGameStore.getState()).toMatchObject({ pushNews: false, pushSent: { token: TOKEN, news: false } });
+  });
+});
+
+describe('Legendary meter', () => {
+  const cards = [
+    { position: 0, item_id: 'lamp-post', rarity: 'common', foil: false },
+    { position: 1, item_id: 'bakery', rarity: 'uncommon', foil: false },
+  ];
+
+  beforeEach(() => {
+    useGameStore.setState({
+      cloud: 'online',
+      balance: 600,
+      pity: { 'cozy-downtown': { sinceLegendary: 10, sinceEpic: 4 }, 'neon-harbor': { sinceLegendary: 3, sinceEpic: 3 } },
+    });
+  });
+  afterEach(() => useGameStore.getState().pauseLive());
+
+  it("adopts buy_pack's counts and hands the summary the meter's move", async () => {
+    mocked.buyPack.mockResolvedValue({
+      opening_id: 'o-1',
+      set_id: 'cozy-downtown',
+      balance: 300,
+      cards,
+      pity: { since_legendary: 11, since_epic: 0, guaranteed: 'epic' },
+    });
+    await expect(useGameStore.getState().buyPack('cozy-downtown')).resolves.toEqual({ ok: true });
+    const s = useGameStore.getState();
+    expect(s.pity).toEqual({
+      'cozy-downtown': { sinceLegendary: 11, sinceEpic: 0 },
+      // Other sets keep their own meter.
+      'neon-harbor': { sinceLegendary: 3, sinceEpic: 3 },
+    });
+    expect(s.pendingPack?.news.pity).toEqual({
+      before: { sinceLegendary: 10, sinceEpic: 4 },
+      after: { sinceLegendary: 11, sinceEpic: 0 },
+      guaranteed: 'epic',
+    });
+  });
+
+  it('counts the pack from its cards when the answer has no meter', async () => {
+    mocked.buyPack.mockResolvedValue({ opening_id: 'o-2', set_id: 'blossom-gardens', balance: 100, cards });
+    await useGameStore.getState().buyPack('blossom-gardens');
+    expect(useGameStore.getState().pity['blossom-gardens']).toEqual({ sinceLegendary: 1, sinceEpic: 1 });
+    expect(useGameStore.getState().pendingPack?.news.pity.guaranteed).toBeNull();
+  });
+
+  it('starts over at zero after a reset', async () => {
+    mocked.resetProgress.mockResolvedValue(undefined as never);
+    await expect(useGameStore.getState().reset()).resolves.toBe(true);
+    expect(useGameStore.getState().pity).toEqual({});
   });
 });
