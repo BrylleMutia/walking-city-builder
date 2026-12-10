@@ -7,11 +7,15 @@ import {
   isPitySet,
   legendaryCardChance,
   legendaryPackChance,
+  epicLine,
   nextPackGuarantee,
   packPity,
   packsToGuarantee,
+  pctLabel,
   pityA11yLabel,
+  pityHeadline,
   pityOf,
+  shopPityTag,
 } from './pity';
 
 const pct = (p: number) => Math.round(p * 1000) / 10;
@@ -152,5 +156,63 @@ describe('pityA11yLabel', () => {
     expect(label(2, 4)).toBe(
       'Legendary meter: 2 of 12 packs. Guaranteed within 10 packs. Epic or better guaranteed in the next pack.',
     );
+  });
+});
+
+describe('pctLabel', () => {
+  it('rounds to the digits asked for and drops a trailing .0', () => {
+    expect(pctLabel(legendaryPackChance(8))).toBe('34%');
+    expect(pctLabel(legendaryPackChance(7), 1)).toBe('22.4%');
+    expect(pctLabel(1, 1)).toBe('100%');
+    expect(pctLabel(0.2, 1)).toBe('20%');
+  });
+});
+
+describe('pityHeadline', () => {
+  const head = (sinceLegendary: number, owned = false) =>
+    pityHeadline({ sinceLegendary, sinceEpic: 0 }, 'Ferris Wheel', owned);
+
+  it('counts down to the Legendary before the odds rise', () => {
+    expect(head(0)).toBe('Ferris Wheel within 12 packs');
+    expect(head(6)).toBe('Ferris Wheel within 6 packs');
+    expect(head(6, true)).toBe('Another Ferris Wheel within 6 packs');
+  });
+
+  it('shows the next pack\'s odds in the soft zone', () => {
+    expect(head(7)).toBe('Odds rising: 22% next pack');
+    expect(head(8)).toBe('Odds rising: 34% next pack');
+    expect(head(10, true)).toBe('Odds rising: 52% next pack');
+  });
+
+  it('says when the next pack is sure to hold it', () => {
+    expect(head(11)).toBe('Guaranteed in your next pack');
+    expect(head(12, true)).toBe('Guaranteed in your next pack');
+  });
+});
+
+describe('epicLine', () => {
+  const line = (sinceLegendary: number, sinceEpic: number) => epicLine({ sinceLegendary, sinceEpic });
+
+  it('counts down to the Epic floor', () => {
+    expect(line(0, 0)).toBe('Epic or better within 5 packs');
+    expect(line(3, 3)).toBe('Epic or better within 2 packs');
+  });
+
+  it('is guaranteed when the floor or the Legendary is due', () => {
+    expect(line(3, 4)).toBe('Epic or better guaranteed next pack');
+    expect(line(11, 0)).toBe('Epic or better guaranteed next pack');
+  });
+});
+
+describe('shopPityTag', () => {
+  const tag = (sinceLegendary: number, sinceEpic = 0) => shopPityTag({ sinceLegendary, sinceEpic });
+
+  it('hints only from the soft zone on', () => {
+    expect(tag(0)).toBeNull();
+    expect(tag(6, 4)).toBeNull();
+    expect(tag(7)).toBe('soon');
+    expect(tag(10)).toBe('soon');
+    expect(tag(11)).toBe('guaranteed');
+    expect(tag(12)).toBe('guaranteed');
   });
 });
