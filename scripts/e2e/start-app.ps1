@@ -11,15 +11,45 @@ $MetroPort = if ($Port) { $Port } else { Resolve-MetroPort }
 if (-not (Test-Metro $MetroPort)) {
   $other = Get-MetroRoot $MetroPort
   if ($other) { throw "Port $MetroPort serves another checkout ($other). Unset E2E_METRO_PORT or pick a free port." }
-  Write-Host "Starting Metro for $ProjectRoot on port $MetroPort (in its own window)..."
-  Start-Process -FilePath 'cmd.exe' `
-    -ArgumentList '/c', "npx expo start --go --port $MetroPort" `
-    -WorkingDirectory $ProjectRoot -WindowStyle Minimized | Out-Null
-  $deadline = (Get-Date).AddMinutes(2)
+  # A cold start answers /status in 13-26 s here (measured 2026-12-11, #136),
+  # even with the CPU at 100%, but twice took over 2 minutes on a machine busy
+  # with an emulator boot or another session's build. The wait ends as soon
+  # as Metro answers, so a long deadline costs nothing when all is well; the
+  # window closing ends it at once.
+  $timeoutSec = 300
+  if ($env:E2E_METRO_TIMEOUT) {
+    if (-not [int]::TryParse($env:E2E_METRO_TIMEOUT, [ref]$timeoutSec) -or $timeoutSec -lt 1) {
+      throw "E2E_METRO_TIMEOUT must be a number of seconds, not '$env:E2E_METRO_TIMEOUT'."
+    }
+  }
+  $command = "npx expo start --go --port $MetroPort"
+  Write-Host "Starting Metro for $ProjectRoot on port $MetroPort (in its own minimized window; waiting up to $timeoutSec s)..."
+  # Keep it a real console window: if Expo ever finds the port taken, it asks
+  # "Use port X instead?" there.
+  $metro = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', $command `
+    -WorkingDirectory $ProjectRoot -WindowStyle Minimized -PassThru
+  # Windows PowerShell reports no ExitCode unless the handle was opened while the process ran.
+  $null = $metro.Handle
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $nextNote = 30
   while (-not (Test-Metro $MetroPort)) {
-    if ((Get-Date) -gt $deadline) { throw 'Metro did not start within 2 minutes.' }
+    $waited = [int]$clock.Elapsed.TotalSeconds
+    if ($metro.HasExited) {
+      throw ("Metro stopped after $waited s without answering on port $MetroPort (its window closed, exit code $($metro.ExitCode)). " +
+        "To see why, run it in a terminal in $ProjectRoot`: $command")
+    }
+    if ($waited -ge $timeoutSec) {
+      throw ("Metro did not answer on port $MetroPort within $timeoutSec s, but its window is still open (cmd.exe pid $($metro.Id)), so it is probably still starting on a busy machine. " +
+        "Wait until that minimized window says 'Logs for your project will appear below.', then run the same e2e command again: it reuses this Metro. " +
+        "To wait longer, set E2E_METRO_TIMEOUT (seconds).")
+    }
+    if ($waited -ge $nextNote) {
+      Write-Host "Still waiting for Metro on port $MetroPort ($waited s)..."
+      $nextNote += 30
+    }
     Start-Sleep -Seconds 2
   }
+  Write-Host ("Metro answered after {0:N0} s." -f $clock.Elapsed.TotalSeconds)
 }
 Write-Host "Metro for this checkout is running on port $MetroPort."
 
