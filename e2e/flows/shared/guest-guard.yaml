@@ -1,0 +1,23 @@
+# Stops a run before it touches a real player's account (#132). The flows reset
+# the player, spend Wood, buy packs and delete cities, so they may only ever run on
+# a throwaway guest. On 2026-12-10 the suite ran on an emulator signed in to a real
+# email account and wiped it, with no backup to restore from.
+#
+# The tab bar carries `account-kind-guest` or `account-kind-email` once the app
+# has checked its session (`accountKind` in src/logic/accountKind.ts); before that,
+# or offline, it carries neither, and this waits. Needs the tabs on screen (the end
+# of ensure-open.yaml). run.ps1 also runs ensure-open.yaml as a preflight and stops
+# the whole run when this fails.
+appId: host.exp.exponent
+---
+- extendedWaitUntil:
+    visible:
+      id: "account-kind-guest|account-kind-email"
+    timeout: 30000
+    label: "Waiting for the app to say which account it is signed in to (needs the game server)"
+- assertNotVisible:
+    id: account-kind-email
+    label: "STOP: the app is signed in to an EMAIL account. Sign out first (Profile > Account > Sign out); e2e runs only on a guest."
+- assertVisible:
+    id: account-kind-guest
+    label: "Signed in as a guest: safe to run"

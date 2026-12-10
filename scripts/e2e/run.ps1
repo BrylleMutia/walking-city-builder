@@ -177,6 +177,12 @@ try {
   # worktree's run, on its own Metro port), or one this script didn't see:
   # ensure-open.yaml reuses any app that shows its tabs. When Expo Go isn't
   # running, the flows open it themselves.
+  # Guest only (#132): the flows reset the player, spend Wood and delete cities,
+  # and on 2026-12-10 they wiped a real email account this way. ensure-open.yaml
+  # ends with shared/guest-guard.yaml, so running it here, before the flows, stops
+  # the whole run on anything but a guest.
+  $guestMsg = 'Stopped before any flow: the app must be open on a GUEST account. If it is signed in to an email account, sign out first (Profile > Account > Sign out). See {0} in the artifacts.'
+  $guarded = $false
   $appPid = Get-AppPid
   $last = if (Test-Path $appState) { (Get-Content $appState -Raw).Trim() } else { '' }
   if ($appPid -and $last -ne (Get-AppStamp $appPid)) {
@@ -185,7 +191,16 @@ try {
       -e "METRO_URL=$metroUrl" -e 'COLD=true' `
       --test-output-dir (Join-Path $out 'cold-start') `
       --no-ansi
-    if ($LASTEXITCODE -ne 0) { throw 'Restarting Expo Go failed (see cold-start in the artifacts).' }
+    if ($LASTEXITCODE -ne 0) { throw ('Restarting Expo Go failed. ' + ($guestMsg -f 'cold-start')) }
+    $guarded = $true
+  }
+  if (-not $guarded) {
+    Write-Host 'Checking the app is on a guest account...'
+    & $Maestro --device $serial test (Join-Path $flows 'shared\ensure-open.yaml') `
+      -e "METRO_URL=$metroUrl" `
+      --test-output-dir (Join-Path $out 'guest-check') `
+      --no-ansi
+    if ($LASTEXITCODE -ne 0) { throw ($guestMsg -f 'guest-check') }
   }
 
   [void](Invoke-AdbChecked -AdbArgs @('-s', $serial, 'logcat', '-c'))

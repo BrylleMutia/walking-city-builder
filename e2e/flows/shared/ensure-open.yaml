@@ -101,3 +101,7 @@ appId: host.exp.exponent
           visible:
             id: tab-index
           timeout: 10000
+      # Only a guest may be touched (#132). Here, where the tabs are sure to show:
+      # with KEEP_HAUL the popup hides them, but only 05 passes it, after its own
+      # first ensure-open already checked.
+      - runFlow: guest-guard.yaml
