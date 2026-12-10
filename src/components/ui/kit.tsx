@@ -6,7 +6,7 @@ import { cardShadow, colors } from '../../theme/tokens';
 import { AnimatedCounter } from './AnimatedCounter';
 import { AppText } from './AppText';
 import { Tap } from './Tap';
-import { WoodIcon } from './WoodIcon';
+import { WoodChip } from './WoodIcon';
 
 export type FeatherName = React.ComponentProps<typeof Feather>['name'];
 
@@ -110,9 +110,7 @@ export function PillButton({
           <AppText weight="strong" tone={tone} className="text-base mx-2">
             ·
           </AppText>
-          <View className="w-6 h-6 rounded-full bg-accent-soft items-center justify-center mr-1.5">
-            <WoodIcon size={20} />
-          </View>
+          <WoodChip className="mr-1.5" />
           <AppText weight="strong" tone={tone} className="text-base">
             {formatNumber(price)}
           </AppText>
@@ -237,9 +235,7 @@ export function PriceTag({ label, wood }: { label: string; wood?: boolean }) {
     >
       {wood && (
         // White chip, like the balance pill's: keeps the brown log readable on orange.
-        <View className="w-6 h-6 rounded-full bg-card items-center justify-center mr-1.5">
-          <WoodIcon size={18} />
-        </View>
+        <WoodChip tone="card" size={18} className="mr-1.5" />
       )}
       <AppText weight="heavy" tone="white" className="text-base">
         {label}
@@ -279,9 +275,7 @@ export function WoodPill({
   const className = `flex-row items-center bg-card rounded-full ${compact ? 'px-3 py-1.5' : 'px-4 py-2'}`;
   const content = (
     <>
-      <View className="w-6 h-6 rounded-full bg-accent-soft items-center justify-center mr-1.5">
-        <WoodIcon size={20} />
-      </View>
+      <WoodChip className="mr-1.5" />
       {/* Rolls on every change, so spending and earning Wood are felt, not just shown. */}
       <AnimatedCounter value={balance} size={compact ? 14 : 16} testID="wood-balance" />
       {canBuy && (
