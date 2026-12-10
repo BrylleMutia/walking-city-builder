@@ -127,3 +127,31 @@ export function pityA11yLabel(pity: Pity): string {
   }
   return parts.join(' ');
 }
+
+/** "34%" / "22.4%": a chance (0..1) as a percentage, trailing ".0" dropped. */
+export function pctLabel(chance: number, digits = 0): string {
+  return `${Number((chance * 100).toFixed(digits))}%`;
+}
+
+/**
+ * The set page meter's headline. `legendaryName` is the set's Legendary item;
+ * `owned` says the player already has one, so the next is "another".
+ */
+export function pityHeadline(pity: Pity, legendaryName: string, owned: boolean): string {
+  const since = pity.sinceLegendary;
+  if (nextPackGuarantee(pity) === 'legendary') return 'Guaranteed in your next pack';
+  if (inSoftPity(since)) return `Odds rising: ${pctLabel(legendaryPackChance(since))} next pack`;
+  return `${owned ? 'Another ' : ''}${legendaryName} within ${packs(packsToGuarantee(since))}`;
+}
+
+/** The meter's second line. A due Legendary also counts: it's Epic or better. */
+export function epicLine(pity: Pity): string {
+  if (nextPackGuarantee(pity)) return 'Epic or better guaranteed next pack';
+  return `Epic or better within ${packs(Math.max(1, PITY.epicFloor - pity.sinceEpic))}`;
+}
+
+/** The Shop card's hint: odds rising, or a Legendary sure in the next pack. */
+export function shopPityTag(pity: Pity): 'soon' | 'guaranteed' | null {
+  if (nextPackGuarantee(pity) === 'legendary') return 'guaranteed';
+  return inSoftPity(pity.sinceLegendary) ? 'soon' : null;
+}
