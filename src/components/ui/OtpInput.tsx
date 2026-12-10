@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TextInput, View, type TextInputKeyPressEvent } from 'react-native';
 import Animated, {
   Easing,
@@ -29,7 +29,14 @@ type Charset = 'numbers' | 'letters' | 'both';
 const SIZES = { sm: 40, md: 48, lg: 56 } as const;
 const ALLOWED: Record<Charset, RegExp> = { numbers: /[0-9]/, letters: /[a-zA-Z]/, both: /[a-zA-Z0-9]/ };
 
+/** What a parent can do to the input through `ref`. */
+export interface OtpInputHandle {
+  /** Drops a whole code into the slots, as an autofilled code does: from the first slot, then onChange / onComplete. */
+  paste: (code: string) => void;
+}
+
 export interface OtpInputProps {
+  ref?: React.Ref<OtpInputHandle>;
   /** Number of slots. */
   length?: number;
   /** Slot height (sm 40, md 48, lg 56); width, text, caret and gaps scale with it. */
@@ -59,6 +66,7 @@ export interface OtpInputProps {
  * back, and a pasted or autofilled code drops straight in.
  */
 export function OtpInput({
+  ref,
   length = 6,
   size = 'md',
   defaultValue = '',
@@ -105,17 +113,20 @@ export function OtpInput({
     [onChange, onComplete],
   );
 
-  const onChangeText = (text: string) => {
+  /** `whole`: the text is the entire code (the Paste button), so it replaces every slot. */
+  const write = (text: string, whole: boolean) => {
     const typed = [...text].filter((c) => allowed.test(c));
     if (typed.length === 0 || disabled) return;
     // A whole code (paste / SMS-email autofill) fills from the start.
-    const from = typed.length >= length ? 0 : active;
-    const next = fill(slots, from, typed.join(''), allowed);
+    const from = whole || typed.length >= length ? 0 : active;
+    const next = fill(whole ? Array(length).fill('') : slots, from, typed.join(''), allowed);
     setSlots(next);
     setActive(Math.min(from + typed.length, length - 1));
     if (typed.length === 1) haptic.tick();
     emit(next);
   };
+  const onChangeText = (text: string) => write(text, false);
+  useImperativeHandle(ref, () => ({ paste: (code: string) => write(code, true) }));
 
   const onKeyPress = (e: TextInputKeyPressEvent) => {
     if (e.nativeEvent.key !== 'Backspace' || disabled) return;

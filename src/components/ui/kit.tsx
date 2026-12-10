@@ -121,9 +121,21 @@ export function PillButton({
 }
 
 /** A low-emphasis action under a screen's main button ("Skip for now"). Same height as PillButton. */
-export function TextButton({ label, onPress, testID }: { label: string; onPress?: () => void; testID?: string }) {
+export function TextButton({
+  label,
+  icon,
+  onPress,
+  testID,
+}: {
+  label: string;
+  /** Optional Feather icon before the label ("Paste code"). */
+  icon?: FeatherName;
+  onPress?: () => void;
+  testID?: string;
+}) {
   return (
-    <Tap onPress={onPress} haptics="tick" testID={testID} className="h-14 items-center justify-center">
+    <Tap onPress={onPress} haptics="tick" testID={testID} className="h-14 flex-row items-center justify-center">
+      {icon ? <Feather name={icon} size={16} color={colors.ink.soft} style={{ marginRight: 8 }} /> : null}
       <AppText weight="strong" tone="soft" className="text-base">
         {label}
       </AppText>
