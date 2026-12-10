@@ -7,11 +7,12 @@ import { ErrorNote } from '../../components/onboarding/ErrorNote';
 import { SetupScreen } from '../../components/onboarding/SetupScreen';
 import { StepDots } from '../../components/onboarding/StepDots';
 import { AppText } from '../../components/ui/AppText';
-import { PillButton } from '../../components/ui/kit';
-import { OtpInput, type OtpStatus } from '../../components/ui/OtpInput';
+import { PillButton, TextButton } from '../../components/ui/kit';
+import { OtpInput, type OtpInputHandle, type OtpStatus } from '../../components/ui/OtpInput';
 import { Tap } from '../../components/ui/Tap';
 import { toast } from '../../components/ui/toast';
-import { EMAIL_CODE_LENGTH, RESEND_SECONDS, formatCountdown } from '../../lib/email';
+import { clipboardAvailable, readClipboardText } from '../../lib/clipboard';
+import { EMAIL_CODE_LENGTH, RESEND_SECONDS, codeFromText, formatCountdown } from '../../lib/email';
 import { BackendError, sendEmailCode, sendSignInCode, verifyEmailCode } from '../../state/backend';
 import { accountErrorMessage } from '../../state/messages';
 import { useGameStore } from '../../state/useGameStore';
@@ -25,7 +26,7 @@ const SUCCESS_PAUSE_MS = 900;
  * Step 2 of 2 of both email flows: the code from the email (EMAIL_CODE_LENGTH digits).
  * - `mode=save` (default): turns the guest account into an email account (same id, same progress).
  * - `mode=signin`: switches this phone to an existing account (its city replaces the guest's).
- * A full code submits by itself; the button is there for a second try.
+ * A full code submits by itself (typed, autofilled or pasted); the button is there for a second try.
  */
 export default function AccountCode() {
   const { email = '', mode } = useLocalSearchParams<{ email: string; mode?: 'save' | 'signin' }>();
@@ -41,6 +42,9 @@ export default function AccountCode() {
   // Finishing from onboarding flips the route guards; leave once that's done.
   const [finishing, setFinishing] = useState(false);
   const verifying = useRef(false);
+  const otp = useRef<OtpInputHandle>(null);
+  // Builds made before expo-clipboard was added can't read it: no button there.
+  const [canPaste] = useState(clipboardAvailable);
 
   // Resend countdown (Supabase allows one code per minute).
   useEffect(() => {
@@ -94,6 +98,17 @@ export default function AccountCode() {
     }
   };
 
+  // Email can't carry a working "Copy" button, so the copy → paste round trip happens here.
+  const paste = async () => {
+    const text = await readClipboardText();
+    const found = text ? codeFromText(text, CODE_LENGTH) : null;
+    if (!found) {
+      toast.info('No code to paste', { description: `Copy the ${CODE_LENGTH}-digit code from the email first.` });
+      return;
+    }
+    otp.current?.paste(found);
+  };
+
   const resend = async () => {
     if (wait > 0) return;
     setError(null);
@@ -124,6 +139,7 @@ export default function AccountCode() {
       }
     >
       <OtpInput
+        ref={otp}
         length={CODE_LENGTH}
         size="md"
         autoFocus
@@ -138,6 +154,14 @@ export default function AccountCode() {
         testID="account-code-input"
       />
       {error ? <ErrorNote text={error} /> : null}
+      {canPaste ? (
+        // The row keeps its height while the button is hidden, so nothing jumps during the check.
+        <View className="mt-2 h-14">
+          {busy || status === 'success' ? null : (
+            <TextButton label="Paste code" icon="clipboard" onPress={paste} testID="account-paste" />
+          )}
+        </View>
+      ) : null}
 
       <View className="flex-row items-center justify-between mt-5 px-1">
         {wait > 0 ? (
