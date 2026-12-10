@@ -1283,7 +1283,37 @@ describe('Legendary meter', () => {
 
   it('starts over at zero after a reset', async () => {
     mocked.resetProgress.mockResolvedValue(undefined as never);
-    await expect(useGameStore.getState().reset()).resolves.toBe(true);
+    await expect(useGameStore.getState().reset()).resolves.toBe('done');
     expect(useGameStore.getState().pity).toEqual({});
+  });
+});
+
+describe('reset is for guests only (#132)', () => {
+  beforeEach(() => {
+    mocked.resetProgress.mockReset();
+    useGameStore.setState({ cloud: 'online', accountEmail: null, balance: 999 });
+  });
+  afterEach(() => {
+    useGameStore.setState({ accountEmail: null });
+    useGameStore.getState().pauseLive();
+  });
+
+  it('never asks the server to wipe an email account', async () => {
+    useGameStore.setState({ accountEmail: 'player@example.test' });
+    await expect(useGameStore.getState().reset()).resolves.toBe('not_guest');
+    expect(mocked.resetProgress).not.toHaveBeenCalled();
+    expect(useGameStore.getState().balance).toBe(999);
+  });
+
+  it("keeps everything when the server refuses (the phone thought it was a guest)", async () => {
+    mocked.resetProgress.mockRejectedValue(new api.BackendError('not_guest'));
+    await expect(useGameStore.getState().reset()).resolves.toBe('not_guest');
+    expect(useGameStore.getState().balance).toBe(999);
+  });
+
+  it('says offline without calling the server', async () => {
+    useGameStore.setState({ cloud: 'offline' });
+    await expect(useGameStore.getState().reset()).resolves.toBe('offline');
+    expect(mocked.resetProgress).not.toHaveBeenCalled();
   });
 });

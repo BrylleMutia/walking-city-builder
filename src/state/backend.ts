@@ -29,6 +29,8 @@ export type BackendReason =
   | 'bad_side'
   // Push tokens
   | 'invalid_push_token'
+  // reset_progress on an email account (only guests can be reset, #132)
+  | 'not_guest'
   // Email sign-up (guest -> email account)
   | 'email_invalid'
   | 'email_taken'
@@ -62,6 +64,7 @@ const KNOWN: BackendReason[] = [
   'max_size',
   'bad_side',
   'invalid_push_token',
+  'not_guest',
   'not_authenticated',
 ];
 
