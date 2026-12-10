@@ -18,6 +18,9 @@ tags:
     file: shared/open-set.yaml
     env:
       SET: cozy-downtown
+# The Legendary meter sits above In this set (#122).
+- assertVisible:
+    id: pity-meter
 - takeScreenshot: 03-set-detail
 - tapOn:
     id: buy-pack
