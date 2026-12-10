@@ -1,0 +1,4 @@
+{
+  "mailer_subjects_email_change": "{{ .Token }} is your Stridewood code",
+  "mailer_subjects_magic_link": "{{ .Token }} is your Stridewood sign-in code"
+}
