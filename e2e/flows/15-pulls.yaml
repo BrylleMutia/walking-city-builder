@@ -1,4 +1,4 @@
-# Profile -> Collection -> "Pull history" (#95): buys two Cozy Downtown packs
+# Shop -> Booster packs -> "Pull history" (#95, moved from Profile in #119): buys two Cozy Downtown packs
 # and then a Neon Harbor pack, so there are pulls from two sets, more than one
 # page (10 a page) and the newest pack on top. Checks the first row, the page
 # count, Next / Previous and the set filter. Date formats, read-outs and page
@@ -28,22 +28,17 @@ tags:
     env:
       SET: neon-harbor
 
-# Profile keeps its scroll position: go to the bottom (Testing), then back up
-# to the Collection header.
+# buy-and-close-pack ends on the Shop; the chip sits in the Booster packs header.
 - tapOn:
-    id: tab-profile
+    id: tab-shop
     waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element:
-      id: reset-data
-    direction: DOWN
-- scrollUntilVisible:
-    element:
-      id: open-pulls
+      id: shop-open-pulls
     direction: UP
     visibilityPercentage: 100
 - tapOn:
-    id: open-pulls
+    id: shop-open-pulls
 - assertVisible: "Pull history"
 
 # Page 1, newest pack first: the Neon Harbor pack just bought.
@@ -120,4 +115,4 @@ tags:
 - tapOn:
     id: pulls-back
 - assertVisible:
-    id: open-pulls
+    id: shop-open-pulls
