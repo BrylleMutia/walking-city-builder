@@ -6,6 +6,7 @@ import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ItemArt } from '../../components/items/ItemArt';
+import { SetPityCard } from '../../components/pity/SetPityCard';
 import { AppText } from '../../components/ui/AppText';
 import { GlowTag } from '../../components/ui/GlowTag';
 import { PackThumb } from '../../components/ui/illustrations';
@@ -24,6 +25,7 @@ import { Tap } from '../../components/ui/Tap';
 import { toast } from '../../components/ui/toast';
 import { RARITY_COLOR, RARITY_LABEL, RARITY_ORDER, RARITY_WEIGHTS, FOIL_CHANCE } from '../../data/rarity';
 import { getListing, type SetListing } from '../../data/sets';
+import { PITY, legendaryPackChance, pctLabel, pityOf, type Pity } from '../../logic/pity';
 import type { ItemDef } from '../../data/sets/types';
 import { buyErrorMessage } from '../../state/messages';
 import {
@@ -45,6 +47,7 @@ export default function SetDetailScreen() {
   const balance = useGameStore((s) => s.balance);
   const collection = useGameStore((s) => s.collection);
   const collected = listing?.set ? collectedCount({ collection }, listing.set) : 0;
+  const pity = pityOf(useGameStore((s) => s.pity), id);
   const buyPack = useGameStore((s) => s.buyPack);
   const cloud = useGameStore((s) => s.cloud);
   const [buying, setBuying] = useState(false);
@@ -143,6 +146,12 @@ export default function SetDetailScreen() {
         </View>
 
         {live && listing.set && (
+          <View className="px-6 mt-6">
+            <SetPityCard set={listing.set} pity={pity} collection={collection} />
+          </View>
+        )}
+
+        {live && listing.set && (
           <View className="mt-6">
             <View className="px-6 mb-3">
               <View className="flex-row items-center justify-between">
@@ -222,14 +231,14 @@ export default function SetDetailScreen() {
         caretX={oddsAnchor.width / 2}
         testID="odds-popover"
       >
-        <OddsTable />
+        <OddsTable pity={pity} />
       </Popover>
     </View>
   );
 }
 
 
-function OddsTable() {
+function OddsTable({ pity }: { pity: Pity }) {
   return (
     <View>
       <AppText weight="strong" className="text-sm mb-2">
@@ -250,6 +259,26 @@ function OddsTable() {
           {Math.round(FOIL_CHANCE * 100)}%
         </AppText>
       </View>
+      {/* This player's odds and the rules behind them, before and after they kick in. */}
+      <AppText weight="strong" className="text-sm mt-3 mb-1">
+        Guarantees
+      </AppText>
+      <View className="flex-row items-center py-1" testID="odds-next-pack">
+        <View className="w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: RARITY_COLOR.legendary.main }} />
+        <AppText className="text-sm flex-1">Your next pack</AppText>
+        <AppText weight="strong" className="text-sm">
+          {pctLabel(legendaryPackChance(pity.sinceLegendary), 1)} Legendary
+        </AppText>
+      </View>
+      {[
+        `Legendary odds rise from the ${PITY.softStart}th pack`,
+        `Legendary guaranteed by the ${PITY.hard}th pack`,
+        `Epic or better every ${PITY.epicFloor} packs`,
+      ].map((rule) => (
+        <AppText key={rule} tone="soft" className="text-xs leading-5">
+          {rule}
+        </AppText>
+      ))}
     </View>
   );
 }
