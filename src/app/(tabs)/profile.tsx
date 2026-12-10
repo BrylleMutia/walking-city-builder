@@ -81,8 +81,13 @@ export default function ProfileScreen() {
         text: 'Reset',
         style: 'destructive',
         onPress: async () => {
-          if (!(await s.reset())) {
+          const result = await s.reset();
+          if (result === 'not_guest') {
+            toast.error('Couldn’t reset', { description: 'Reset only works on a guest account. Sign out first.' });
+          } else if (result === 'offline') {
             toast.error('Couldn’t reset', { description: 'Reset needs a connection to the game server.' });
+          } else if (result === 'failed') {
+            toast.error('Couldn’t reset', { description: 'The game server didn’t answer. Try again.' });
           }
         },
       },
@@ -302,6 +307,7 @@ function TestingSection({
     addSteps: (n: number) => void;
     setSetting: (key: 'forceLegendary' | 'forceFoil', v: boolean) => void;
     replayOnboarding: () => void;
+    accountEmail: string | null;
   };
   confirmReset: () => void;
 }) {
@@ -360,11 +366,18 @@ function TestingSection({
           </Tap>
         </Row>
         <Row icon="trash-2" label="Reset all data" last danger>
-          <Tap onPress={confirmReset} testID="reset-data" haptics="medium" className="bg-accent-soft rounded-chip px-3 py-1.5">
-            <AppText weight="strong" tone="accent" className="text-xs">
-              Reset
+          {/* Never a one-tap wipe of a real player's account (#132); the server refuses it too. */}
+          {s.accountEmail ? (
+            <AppText weight="semi" tone="soft" className="text-xs" testID="reset-data-guests-only">
+              Guests only
             </AppText>
-          </Tap>
+          ) : (
+            <Tap onPress={confirmReset} testID="reset-data" haptics="medium" className="bg-accent-soft rounded-chip px-3 py-1.5">
+              <AppText weight="strong" tone="accent" className="text-xs">
+                Reset
+              </AppText>
+            </Tap>
+          )}
         </Row>
       </Card>
 

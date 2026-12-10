@@ -6,6 +6,13 @@ jest.mock('../lib/supabase', () => ({ backendConfigured: true, supabase: {} }));
 
 const authError = (code: string, message = '') => ({ name: 'AuthApiError', code, message, status: 400 });
 
+describe('toBackendError (game RPCs)', () => {
+  it("maps reset_progress's refusal of an email account to not_guest (#132)", () => {
+    // What PostgREST sends for `raise exception 'not_guest'`.
+    expect(toBackendError({ code: 'P0001', message: 'not_guest', details: null, hint: null }).reason).toBe('not_guest');
+  });
+});
+
 describe('toBackendError (email sign-up)', () => {
   it('maps Supabase Auth error codes to reasons the UI explains', () => {
     expect(toBackendError(authError('email_exists')).reason).toBe('email_taken');

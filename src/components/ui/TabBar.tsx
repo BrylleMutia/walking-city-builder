@@ -29,7 +29,8 @@ export function TabBar({
   navigateToTab,
   insets,
   badges = {},
-}: BottomTabBarProps & { badges?: Record<string, number> }) {
+  testID,
+}: BottomTabBarProps & { badges?: Record<string, number>; testID?: string }) {
   const [width, setWidth] = useState(0);
   const slot = width / Math.max(1, state.routes.length);
   const x = useSharedValue(0);
@@ -44,6 +45,8 @@ export function TabBar({
     <View
       className="bg-card rounded-t-card"
       style={[barShadow, { paddingBottom: Math.max(insets.bottom, 10) }]}
+      testID={testID}
+      collapsable={false}
     >
       <View
         className="flex-row"

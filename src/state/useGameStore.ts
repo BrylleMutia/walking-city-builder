@@ -40,6 +40,7 @@ export type SensorStatus = 'checking' | 'live' | 'unavailable' | 'denied';
  * - signin_disabled: the project doesn't allow anonymous sign-ins yet
  */
 export type CloudStatus = 'connecting' | 'online' | 'offline' | 'signin_disabled';
+export type ResetResult = 'done' | 'offline' | 'not_guest' | 'failed';
 
 export interface Settings {
   hapticsOn: boolean;
@@ -210,7 +211,12 @@ interface GameStore extends G.GameData, Settings {
   loadCityTiles: (id: string) => Promise<void>;
   setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   setSensor: (status: SensorStatus) => void;
-  reset: () => Promise<boolean>;
+  /**
+   * Wipes this account's progress (dev-only Testing button, e2e fresh player).
+   * Only a guest can be reset: the server refuses an email account (#132), and
+   * so does this, before asking it.
+   */
+  reset: () => Promise<ResetResult>;
   /** Stops live updates while the app is in the background (connect() resumes them). */
   pauseLive: () => void;
   /** Closes the popup and starts a new haul. */
@@ -1068,7 +1074,8 @@ export const useGameStore = create<GameStore>()(
         },
 
         reset: async () => {
-          if (get().cloud !== 'online') return false;
+          if (get().cloud !== 'online') return 'offline';
+          if (get().accountEmail) return 'not_guest';
           try {
             await api.resetProgress();
             localGen++;
@@ -1093,9 +1100,10 @@ export const useGameStore = create<GameStore>()(
               allTimeStats: null,
             }));
             await refresh();
-            return true;
-          } catch {
-            return false;
+            return 'done';
+          } catch (e) {
+            if (e instanceof BackendError && (e.reason === 'not_guest' || e.reason === 'offline')) return e.reason;
+            return 'failed';
           }
         },
       };

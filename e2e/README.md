@@ -27,6 +27,8 @@ npm run e2e:shot -- -Name home               # screenshot of whatever is on scre
 
 `npm run e2e` boots the emulator if needed and starts its own Metro server (local, never tunnel) if it isn't already running, so it doesn't clash with the 8081 server you use for your phone. It then runs the flows and writes everything to `e2e-artifacts/<timestamp>/`. The exit code is non-zero when any flow fails.
 
+**Guest accounts only** (#132). The flows reset the player, spend Wood and delete cities, so the app on the emulator must be a throwaway guest. Before the first flow, `run.ps1` opens the app and runs `shared/guest-guard.yaml` (artifacts in `guest-check/`, or `cold-start/` when it restarted Expo Go). Signed in to an email account, or unable to reach the game server to find out, the run stops there with "Stopped before any flow": sign out (Profile → Account → Sign out) and run again. The server refuses `reset_progress` for email accounts too. On 2026-12-10 a run on a real account wiped it, and the free plan has no backups.
+
 ### Run only what a change needs
 
 Pick the smallest tier that proves the change; the full suite is for app-breaking changes or when asked.
@@ -124,6 +126,7 @@ Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `
 | Sub-flow | Does |
 |---|---|
 | `ensure-open` | Brings the app up on its tabs and closes the Wood / goal popups. It reuses an app that already shows its tabs (or a popup over them) instead of cold-starting it, which saves ~45 s; `env: { COLD: "true" }` forces a real restart (`05`, `07`), `KEEP_HAUL: "true"` leaves the Wood popup open. Runs `finish-onboarding` when a fresh install (wiped Expo Go data) starts on the intro slides. |
+| `guest-guard` | Waits for the tab bar's `account-kind-guest` / `account-kind-email` (up to 30 s, until the app has checked its session) and fails unless it's a guest. Runs at the end of `ensure-open`, so every flow checks it before touching anything. |
 | `fresh-player` | Profile → Testing → Reset all data (0 steps, 300 Wood, no cards, empty city, unread welcome). ~30 s and wipes everything, so only for flows that check exact fresh numbers, and only when the state isn't fresh. |
 | `ensure-wood` | `env: { MIN: "<n>" }`: taps +5,000 steps as often as needed (~500 Wood each, 400 counted) and waits for the server's balance. Leaves `output.wood`. Steps per day are capped at 60,000 (12 taps), so many runs on one day without a reset can run out. |
 | `ensure-cards` | A card left to build in the City inventory; otherwise buys and closes a Cozy Downtown pack. |
