@@ -80,7 +80,7 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           {/* Profile → "Your stats". */}
           <Stack.Screen name="stats" />
-          {/* Profile → Collection → "Pull history". */}
+          {/* Shop → Booster packs → "Pull history". */}
           <Stack.Screen name="pulls" />
           {/* City switcher, from the town name on the City tab. */}
           <Stack.Screen

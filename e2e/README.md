@@ -106,7 +106,7 @@ Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `
 |---|---|---|---|
 | `00-reset` | smoke, home | — | Cold-starts Expo Go if needed, loads the project, resets all data via Profile → Testing |
 | `11-notifications` | notifications, home | Resets when the welcome is already read | Home bell shows unread, the welcome row is unread, tapping it opens the walkthrough and marks it read, "Open the shop" goes to the Shop, and the welcome is still read when the list opens again. Reset leaves news alone, so it checks the welcome row's own label (`…, unread, tap to open`), never the total count |
-| `01-tabs` | smoke, home, city, shop, account | — | All four tabs render |
+| `01-tabs` | smoke, home, city, shop, account | — | All four tabs render; the Shop's "Pull history" chip (`shop-open-pulls`) opens Pull history and back |
 | `12-pull-to-refresh` | home, shop, motion | Rewinds the Shop's pack row | Pages wrapped in the pull-to-refresh still scroll: Home down and up, Shop's pack row and carousel swipe sideways, Profile down and up. The long pull itself needs the manual check below. |
 | `02-steps` | smoke, home | Resets unless at 0 steps and 300 Wood | "Walk +500" raises today's steps and the wallet |
 | `03-buy-and-open` | smoke, pack, shop, motion | 300+ Wood | Buy a pack, tear it open, reseal it, tear it again, take the cards out, flick through all 5, summary ("Open another" only when one more pack is affordable) |

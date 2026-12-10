@@ -30,6 +30,14 @@ tags:
 - assertVisible:
     id: set-card-cozy-downtown
 - takeScreenshot: 01-shop
+# Pull history opens from the Booster packs header (#119); 15-pulls checks its rows.
+- tapOn:
+    id: shop-open-pulls
+- assertVisible: "Pull history"
+- tapOn:
+    id: pulls-back
+- assertVisible:
+    id: shop-open-pulls
 
 - tapOn:
     id: tab-profile

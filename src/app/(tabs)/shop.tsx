@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useIsFocused } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
@@ -50,7 +50,11 @@ export default function ShopScreen() {
       <FeaturedCarousel estimatedWidth={width - 48} />
 
       <View className="mt-7">
-        <SectionHeader title="Booster packs" action={setCountLabel()} />
+        <SectionHeader title="Booster packs" right={<PullHistoryChip />} />
+        {/* Under the title, not beside it: next to the chip the header overflows at 360 dp. */}
+        <AppText weight="semi" tone="soft" className="text-sm -mt-3 mb-3" testID="shop-set-count">
+          {setCountLabel()}
+        </AppText>
       </View>
       <ScrollView
         horizontal
@@ -78,6 +82,25 @@ export default function ShopScreen() {
         </AppText>
       </Card>
     </Screen>
+  );
+}
+
+/** Every card this player has pulled, a page at a time (`/pulls`): next to the packs that made them. */
+function PullHistoryChip() {
+  return (
+    <Tap
+      onPress={() => router.push('/pulls')}
+      haptics="tick"
+      hitSlop={10}
+      testID="shop-open-pulls"
+      accessibilityLabel="Pull history"
+      className="flex-row items-center bg-primary-soft rounded-chip px-3 py-1.5"
+    >
+      <MaterialCommunityIcons name="history" size={15} color={colors.primary.dark} />
+      <AppText weight="strong" tone="primary" className="text-xs ml-1.5" numberOfLines={1}>
+        Pull history
+      </AppText>
+    </Tap>
   );
 }
 
