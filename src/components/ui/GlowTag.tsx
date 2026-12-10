@@ -13,12 +13,22 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { RARITY_COLOR } from '../../data/rarity';
 import { colors } from '../../theme/tokens';
 import { AppText } from './AppText';
 
+// Gold takes ink text: white on legendary gold is too faint at this size.
 const VARIANTS = {
-  new: { label: 'NEW', color: colors.accent.DEFAULT, icon: null },
-  completed: { label: 'COMPLETED', color: colors.primary.DEFAULT, icon: 'check' as const },
+  new: { label: 'NEW', a11y: 'New', color: colors.accent.DEFAULT, ink: false, icon: null },
+  completed: { label: 'COMPLETED', a11y: 'Completed', color: colors.primary.DEFAULT, ink: false, icon: 'check' as const },
+  soon: { label: 'LEGENDARY SOON', a11y: 'Legendary soon', color: RARITY_COLOR.legendary.main, ink: true, icon: null },
+  guaranteed: {
+    label: 'GUARANTEED',
+    a11y: 'Legendary guaranteed',
+    color: RARITY_COLOR.legendary.main,
+    ink: true,
+    icon: 'star' as const,
+  },
 } as const;
 
 /** One breath of the halo, as on the notification bell's dot. */
@@ -37,7 +47,7 @@ export interface GlowTagProps {
 /**
  * A small label chip that catches the eye on artwork: a halo in its own colour breathes out
  * of it and a light sheen sweeps across every few seconds. `new` is orange, `completed` green
- * with a tick. Reduced motion keeps a still halo and drops the sheen.
+ * with a tick, `soon` and `guaranteed` (the Legendary meter) gold. Reduced motion keeps a still halo and drops the sheen.
  */
 export function GlowTag({ variant, testID }: GlowTagProps) {
   const v = VARIANTS[variant];
@@ -84,7 +94,7 @@ export function GlowTag({ variant, testID }: GlowTagProps) {
   }));
 
   return (
-    <View testID={testID} accessible accessibilityLabel={variant === 'new' ? 'New' : 'Completed'}>
+    <View testID={testID} accessible accessibilityLabel={v.a11y}>
       <Animated.View
         pointerEvents="none"
         className="absolute inset-0 rounded-full"
@@ -95,8 +105,8 @@ export function GlowTag({ variant, testID }: GlowTagProps) {
         style={{ height: H, backgroundColor: v.color, gap: 3 }}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
       >
-        {v.icon && <Feather name={v.icon} size={11} color={colors.card} />}
-        <AppText weight="heavy" tone="white" className="text-[10px]" style={{ letterSpacing: 0.8 }}>
+        {v.icon && <Feather name={v.icon} size={11} color={v.ink ? colors.ink.DEFAULT : colors.card} />}
+        <AppText weight="heavy" tone={v.ink ? 'ink' : 'white'} className="text-[10px]" style={{ letterSpacing: 0.8 }}>
           {v.label}
         </AppText>
         <Animated.View
