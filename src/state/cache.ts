@@ -18,6 +18,7 @@ import {
   type Owned,
   type Placed,
 } from './gameLogic';
+import { pityBySet } from '../logic/pity';
 import { DEFAULT_NOTIFY, REMINDER_PRESETS, type NotifySettings, type ReminderPreset } from '../logic/reminders';
 import { sanitizePushSent, type PushSent } from '../logic/push';
 import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
@@ -32,7 +33,7 @@ import { sanitizePlayerStats, type PlayerStats } from './statsState';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 14;
+export const CACHE_VERSION = 15;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -242,6 +243,7 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     pushNews: bool(r.pushNews, true),
     pushSent: sanitizePushSent(r.pushSent),
     allTimeStats: sanitizePlayerStats(r.allTimeStats),
+    pity: pityBySet(r.pity),
   };
 }
 
@@ -282,6 +284,7 @@ export function toCache(s: CachedData): CachedData {
     pushNews: s.pushNews,
     pushSent: s.pushSent,
     allTimeStats: s.allTimeStats,
+    pity: s.pity,
   };
 }
 
@@ -325,6 +328,9 @@ export function toCache(s: CachedData): CachedData {
  *   city gets `bounds` (its own lawn; 16×16 at 0,0 for the v13 cities, which
  *   is what they all were) and `expansions` (0), and tiles and queued ops may
  *   sit on negative lots. Sanitize fills it in.
+ * - 15: the Legendary meter (server migration `pack_pity`, #121): adds `pity`
+ *   per set, empty (every set at zero) until the next sync brings the server's
+ *   counts.
  *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {
@@ -345,6 +351,8 @@ export function migrateCache(persisted: unknown, fromVersion: number, today?: st
   if (fromVersion < 10 && isObj(data) && Array.isArray(data.notifications)) {
     data = { ...data, notifications: data.notifications.map((n) => (isObj(n) ? { ...n, link: null } : n)) };
   }
+  // Older caches have no meter: start every set at zero until the next sync.
+  if (fromVersion < 15 && isObj(data)) data = { ...data, pity: {} };
   // Future shape changes: transform `data` here, oldest version first.
   return sanitizeCache(data, today);
 }
