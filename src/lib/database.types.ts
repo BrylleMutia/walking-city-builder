@@ -48,9 +48,9 @@ export type Database = {
         ]
       }
       game_config: {
-        Row: { cards_per_pack: number; city_price_step: number; expand_lots: number; expand_price_step: number; foil_chance: number; grid_size: number; id: boolean; max_cities: number; max_city_size: number; max_daily_steps: number; starting_balance: number; wood_drop_chance: number }
-        Insert: { cards_per_pack?: number; city_price_step?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; starting_balance?: number; wood_drop_chance?: number }
-        Update: { cards_per_pack?: number; city_price_step?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; starting_balance?: number; wood_drop_chance?: number }
+        Row: { cards_per_pack: number; city_price_step: number; epic_floor: number; expand_lots: number; expand_price_step: number; foil_chance: number; grid_size: number; id: boolean; max_cities: number; max_city_size: number; max_daily_steps: number; pity_hard: number; pity_soft_start: number; pity_soft_step: number; starting_balance: number; wood_drop_chance: number }
+        Insert: { cards_per_pack?: number; city_price_step?: number; epic_floor?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; pity_hard?: number; pity_soft_start?: number; pity_soft_step?: number; starting_balance?: number; wood_drop_chance?: number }
+        Update: { cards_per_pack?: number; city_price_step?: number; epic_floor?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; pity_hard?: number; pity_soft_start?: number; pity_soft_step?: number; starting_balance?: number; wood_drop_chance?: number }
         Relationships: []
       }
       inventory: {
