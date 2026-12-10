@@ -20,6 +20,7 @@ import {
   setCountLabel,
   type SetListing,
 } from '../../data/sets';
+import { pityOf, shopPityTag, type PityBySet } from '../../logic/pity';
 import { collectedCount, isSetComplete } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { cardShadow, colors } from '../../theme/tokens';
@@ -28,6 +29,7 @@ export default function ShopScreen() {
   const { width } = useWindowDimensions();
   const balance = useGameStore((s) => s.balance);
   const collection = useGameStore((s) => s.collection);
+  const pity = useGameStore((s) => s.pity);
   const refreshAll = useGameStore((s) => s.refreshAll);
   const cardW = Math.min(190, width * 0.46);
 
@@ -68,6 +70,7 @@ export default function ShopScreen() {
             listing={l}
             width={cardW}
             collected={l.set ? collectedCount({ collection }, l.set) : 0}
+            pity={pity}
           />
         ))}
       </ScrollView>
@@ -190,8 +193,19 @@ function FeaturedSlide({
   );
 }
 
-function SetCard({ listing, width, collected }: { listing: SetListing; width: number; collected: number }) {
+function SetCard({
+  listing,
+  width,
+  collected,
+  pity,
+}: {
+  listing: SetListing;
+  width: number;
+  collected: number;
+  pity: PityBySet;
+}) {
   const live = !!listing.set;
+  const pityTag = live ? shopPityTag(pityOf(pity, listing.id)) : null;
   const total = listing.set?.items.length ?? 0;
   const deal = listingDiscount(listing);
   const picH = width * 0.82;
@@ -201,6 +215,7 @@ function SetCard({ listing, width, collected }: { listing: SetListing; width: nu
         `${formatNumber(listing.price)} Wood`,
         deal && `${deal.percent}% off`,
         `${collected} of ${total} collected`,
+        pityTag && (pityTag === 'guaranteed' ? 'Legendary guaranteed next pack' : 'Legendary soon'),
       ]
         .filter(Boolean)
         .join(', ')
@@ -229,6 +244,11 @@ function SetCard({ listing, width, collected }: { listing: SetListing; width: nu
             <AppText weight="heavy" tone="white" className="text-xs">
               -{deal.percent}%
             </AppText>
+          </View>
+        )}
+        {pityTag && (
+          <View className="absolute" style={{ bottom: 10, left: 10 }}>
+            <GlowTag variant={pityTag} testID={`shop-pity-${listing.id}`} />
           </View>
         )}
         <View className="absolute top-2.5 right-2.5">
