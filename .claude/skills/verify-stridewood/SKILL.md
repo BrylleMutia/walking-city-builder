@@ -21,13 +21,13 @@ Before any run, tell the user the estimate (the runner prints it per flow); duri
 ## 2. Launch
 
 `npm run e2e` does it all: boots the `Pixel_10_Pro` emulator, starts this checkout's Metro (`--go`, local, port 8082 or the next free one up to 8099), installs the matching Expo Go, sets `adb reverse`, and turns the animation scales off for the run (`-FullMotion` keeps them on, only for animation changes).
-- Just the emulator: `npm run e2e:emulator` (`-- -ColdBoot` when it starts broken).
+- Just the emulator: `npm run e2e:emulator` (`-- -ColdBoot` when it starts broken or taps get slow; it shuts a running emulator down first).
 - Leave port 8081 alone: that's the tunnel server for the user's phone and dev build.
 - Never start Metro with `CI=1` (no file watching: Expo Go keeps getting old code).
 
 ## 3. Doctor (read-only, before blaming the app)
 
-- `adb devices` lists an `emulator-…` line as `device`. If adb hangs: `adb kill-server`.
+- `adb devices` lists an `emulator-…` line as `device`. If adb hangs, the usual cause is a closed Metro that Expo Go still uses (`npm run e2e:emulator` clears that tunnel); else `adb kill-server`.
 - `curl -s -D - -o /dev/null http://localhost:8082/status` answers, and its `X-React-Native-Project-Root` header is this checkout (the check `run.ps1` makes, a GET). Another worktree's Metro means `run.ps1` will pick another port; that's expected.
 - Maestro runs: `maestro --version` (or `%USERPROFILE%\.maestro\bin\maestro.bat`).
 - `%TEMP%\stridewood-e2e-motion.txt` exists → a killed run left the animation scales off; the next run restores them first.
@@ -50,5 +50,5 @@ Before any run, tell the user the estimate (the runner prints it per flow); duri
 
 - If the user says stop, stop the run you started at once, then make sure no Maestro or `run.ps1` process of yours is left. Find them by command line, never by killing every `java` or `node` (other worktrees and the user's phone server use them).
 - A run's `finally` restores the animation scales. If it printed "Animation scales NOT restored", tell the user; the next run restores them.
-- Close a Metro you started on 8083–8099 when the worktree is done. Keep `e2e-artifacts/` (git-ignored).
+- Close a Metro you started on 8083–8099 when the worktree is done, then `adb reverse --remove tcp:<port>` (a closed Metro that Expo Go still uses hangs adb). Keep `e2e-artifacts/` (git-ignored).
 - Never `adb emu avd snapshot save` (froze the emulator).

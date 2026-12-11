@@ -1,0 +1,14 @@
+# Only for run.ps1, after its guest check failed: passes when the app shows its
+# offline chip ("Offline. Steps still count; tap to retry."), so the run can say
+# the app is offline instead of suspecting an email account (#142). An offline app
+# can't tell which account it is on, so the guard rightly fails either way.
+appId: host.exp.exponent
+---
+# The chip sits on Home; the tab bar shows even offline.
+- tapOn:
+    id: tab-index
+    retryTapIfNoChange: false
+    optional: true
+- assertVisible:
+    id: connection-chip
+    text: "Offline.*"

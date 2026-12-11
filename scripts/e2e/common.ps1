@@ -31,7 +31,7 @@ $MetroPorts = 8082..8099
 # through Invoke-Adb: it waits for the process to exit (not for its output to
 # end, which a child holding the pipe could delay), then kills it on timeout.
 
-$AdbFixHint = "Restart the adb server with 'adb kill-server' (the next adb call starts it again), or cold-boot the emulator: npm run e2e:emulator -- -ColdBoot"
+$AdbFixHint = "The usual cause is a closed Metro that Expo Go still uses: run the e2e command again, it clears that tunnel itself (#144). Otherwise restart the adb server with 'adb kill-server' (the next adb call starts it again; if it hangs too, end adb.exe in Task Manager), or cold-boot the emulator: npm run e2e:emulator -- -ColdBoot"
 
 function ConvertTo-ProcessArg([string]$Arg) {
   if ($Arg -eq '') { return '""' }
@@ -91,6 +91,68 @@ function Get-EmulatorSerial {
   $line = $r.Output -split "`r?`n" | Select-String -Pattern '^(emulator-\d+)\s+device$' | Select-Object -First 1
   if ($line) { return $line.Matches[0].Groups[1].Value }
   return $null
+}
+
+# --- Stale adb reverse tunnels (#144) ---------------------------------------
+# start-app.ps1 maps the emulator's localhost:<port> to Metro on the host with
+# 'adb reverse'. When that Metro is closed while Expo Go still uses it, Expo Go
+# retries about once a second, and the adb server answers each retry by
+# connecting to the closed host port. Windows refuses a connect to a closed
+# localhost port only after ~2 s, and adb waits that out before serving anything
+# else, so every adb command (and Maestro, which talks through adb) stalls, then
+# hangs. Seen 2026-12-11: 'adb devices' timed out, the adb server stuck in
+# SYN_SENT to 127.0.0.1:8082 with no Metro on 8082; a listener on 8082 brought
+# it back at once. This removes such tunnels. A tunnel to a port nothing listens
+# on serves no one, so it is safe on a shared emulator.
+function Clear-StaleReverse {
+  $listening = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.LocalPort } | Sort-Object -Unique)
+  $server = Get-NetTCPConnection -LocalPort 5037 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  $stuck = @()
+  if ($server) {
+    $stuck = @(Get-NetTCPConnection -OwningProcess $server.OwningProcess -State SynSent -ErrorAction SilentlyContinue |
+      Where-Object { $listening -notcontains [int]$_.RemotePort -and [System.Net.IPAddress]::IsLoopback([System.Net.IPAddress]::Parse($_.RemoteAddress)) } |
+      Sort-Object RemotePort -Unique)
+  }
+  # While adb is stuck on a port, hold that port open: the system accepts the
+  # connects into the listener's backlog, so adb gets through at once and
+  # answers the commands below.
+  $holds = @(foreach ($c in $stuck) {
+    try {
+      $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse($c.RemoteAddress), [int]$c.RemotePort)
+      $l.Start()
+      Write-Host "adb is stuck connecting to port $($c.RemotePort), where nothing listens any more (a closed Metro): holding it open to clear the tunnel..."
+      $l
+    } catch { }
+  })
+  try {
+    $serial = Get-EmulatorSerial
+    if (-not $serial) { return }
+    $list = (Invoke-Adb -AdbArgs @('-s', $serial, 'reverse', '--list')).Output
+    foreach ($line in $list -split "`r?`n") {
+      # '<transport> tcp:<device port> tcp:<host port>'
+      if ($line -notmatch '(tcp:\d+)\s+tcp:(\d+)\s*$') { continue }
+      $device = $Matches[1]
+      $hostPort = [int]$Matches[2]
+      if ($listening -contains $hostPort) { continue }
+      [void](Invoke-Adb -AdbArgs @('-s', $serial, 'reverse', '--remove', $device))
+      Write-Host "Removed a stale adb reverse tunnel to host port $hostPort (nothing listens there; it stalls adb while Expo Go retries it)."
+    }
+  } catch {
+    # Best effort: the caller's own adb calls report a server that still hangs.
+  } finally {
+    foreach ($l in $holds) { $l.Stop() }
+  }
+}
+
+# Every checkout's runs share one emulator: two Maestro runs at once tap over
+# each other and both fail, and a cold boot would pull the device from under a
+# run. (Maestro runs as java.exe with this main class.)
+function Assert-NoMaestroRun {
+  $running = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
+    Where-Object { $_.CommandLine -match 'maestro\.cli\.AppKt' })
+  if ($running.Count -gt 0) {
+    throw "Another Maestro run is using the emulator (java.exe pid $($running[0].ProcessId)). Wait for it to finish, then run again."
+  }
 }
 
 # --- Animation scales (run.ps1's reduced motion) ----------------------------
@@ -359,15 +421,19 @@ function Get-Median([double[]]$Values) {
 # Seconds each Maestro tap took (command start to finish) in every maestro.log
 # under $Dir. A healthy emulator taps in ~3 s; a degraded one never goes idle and
 # every tap waits out UIAutomator's ~10 s idle timeout (#138).
+# Maestro 2.12.1 logs a run of several flows through its console listener
+# ('CliConsoleListener.onCommandStart: Tap on ... RUNNING'), but a single flow
+# file (the preflight) through 'MaestroCommandRunner.runCommands$lambda$0: Tap on
+# ... RUNNING': both count. The anchored end skips its 'Tap on ... metadata' lines.
 $SlowTapSeconds = 8
 function Get-TapSeconds([string]$Dir) {
   $times = @()
   foreach ($log in Get-ChildItem -Path $Dir -Recurse -Filter maestro.log -ErrorAction SilentlyContinue) {
     $start = $null
     foreach ($line in Get-Content -LiteralPath $log.FullName -Encoding utf8) {
-      if ($line -match '^(\d\d:\d\d:\d\d\.\d+) .*onCommandStart: Tap on .* RUNNING') {
+      if ($line -match '^(\d\d:\d\d:\d\d\.\d+) .*(?:onCommandStart|runCommands\$lambda\$\d+): Tap on .* RUNNING$') {
         $start = [timespan]::Parse($Matches[1])
-      } elseif ($start -and $line -match '^(\d\d:\d\d:\d\d\.\d+) .*onCommandFinished: Tap on .* (COMPLETED|FAILED)') {
+      } elseif ($start -and $line -match '^(\d\d:\d\d:\d\d\.\d+) .*(?:onCommandFinished|runCommands\$lambda\$\d+): Tap on .* (COMPLETED|FAILED)$') {
         $span = [timespan]::Parse($Matches[1]) - $start
         if ($span.TotalSeconds -lt 0) { $span += [timespan]::FromDays(1) }
         $times += $span.TotalSeconds
@@ -376,6 +442,43 @@ function Get-TapSeconds([string]$Dir) {
     }
   }
   return $times
+}
+
+# What the emulator and the host look like right now, into $Path: written when
+# taps are slow, so the next slow emulator leaves evidence (#144: the cause is
+# still unknown; host load, RAM and restarting Expo Go alone were ruled out).
+function Save-EmulatorDiagnostics([string]$Serial, [string]$Path) {
+  $lines = @("$(Get-Date -Format s) slow taps: emulator and host state")
+  try {
+    $os = Get-CimInstance Win32_OperatingSystem
+    $cpu = (Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average
+    $qemu = @(Get-Process -Name 'qemu-system-*' -ErrorAction SilentlyContinue | ForEach-Object { "pid $($_.Id) started $($_.StartTime) WS $([int]($_.WorkingSet64 / 1MB)) MB" })
+    $lines += "host: free RAM $([int]($os.FreePhysicalMemory / 1KB)) MB, CPU $cpu %, node processes $(@(Get-Process node -ErrorAction SilentlyContinue).Count), qemu $($qemu -join '; ')"
+  } catch { $lines += "host: $($_.Exception.Message)" }
+  $commands = [ordered]@{
+    'uptime (s)' = @('cat', '/proc/uptime')
+    'memory' = @('head', '-3', '/proc/meminfo')
+    'top' = @('top', '-b', '-n', '1', '-m', '12')
+    'Expo Go memory' = @('dumpsys', 'meminfo', 'host.exp.exponent')
+  }
+  foreach ($name in $commands.Keys) {
+    try { $out = (Invoke-Adb -AdbArgs (@('-s', $Serial, 'shell') + $commands[$name]) -TimeoutSec 20).Output }
+    catch { $out = $_.Exception.Message }
+    $lines += "--- $name"
+    $lines += $out
+  }
+  $lines | Out-File -Encoding utf8 $Path
+}
+
+# The game server's host name (EXPO_PUBLIC_SUPABASE_URL in .env), for the
+# preflight's network check; $null without one.
+function Get-GameServerHost {
+  $envFile = Join-Path $ProjectRoot '.env'
+  if (-not (Test-Path $envFile)) { return $null }
+  $line = Get-Content $envFile | Where-Object { $_ -match '^\s*EXPO_PUBLIC_SUPABASE_URL\s*=' } | Select-Object -First 1
+  if (-not $line) { return $null }
+  $url = ($line -split '=', 2)[1].Trim().Trim('"', "'")
+  try { return ([Uri]$url).Host } catch { return $null }
 }
 
 function Format-Duration([double]$Seconds) {
