@@ -4,7 +4,8 @@ import type { Rarity } from '../data/rarity';
 import { REVEAL_FX } from '../logic/revealFx';
 
 /**
- * Short UI sounds of the pack opening: the wrapper tear and the reveal chimes.
+ * Short UI sounds of the pack opening: the wrapper tear, the reveal chimes and the
+ * Legendary meter's pip tick in the summary.
  * Like `haptics.ts`: one switch kept outside React (the player's setting), every
  * call fire-and-forget, and any failure is silent. A missing sound must never
  * break the pack opening.
@@ -22,6 +23,7 @@ const SOURCES = {
   'tear-grain-2': require('../../assets/sounds/tear-grain-2.wav'),
   'tear-grain-3': require('../../assets/sounds/tear-grain-3.wav'),
   'tear-open': require('../../assets/sounds/tear-open.wav'),
+  'pity-tick': require('../../assets/sounds/pity-tick.wav'),
 } satisfies Record<string, number>;
 type SoundId = keyof typeof SOURCES;
 
@@ -119,6 +121,9 @@ export const sound = {
 
   /** The wrapper comes free: last rip, paper pop and a soft thump. */
   tearOpen: () => play('tear-open', 1),
+
+  /** One pip of the Legendary meter fills in the pack summary. */
+  pityTick: () => play('pity-tick', 1),
 
   /** A milestone outside the pack (daily goal reached): the epic chime, a little softer. */
   celebrate: () => play('reveal-epic', 0.7),
