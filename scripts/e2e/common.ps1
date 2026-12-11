@@ -31,7 +31,7 @@ $MetroPorts = 8082..8099
 # through Invoke-Adb: it waits for the process to exit (not for its output to
 # end, which a child holding the pipe could delay), then kills it on timeout.
 
-$AdbFixHint = "Restart the adb server with 'adb kill-server' (the next adb call starts it again), or cold-boot the emulator: npm run e2e:emulator -- -ColdBoot"
+$AdbFixHint = "The usual cause is a closed Metro that Expo Go still uses: run the e2e command again, it clears that tunnel itself (#144). Otherwise restart the adb server with 'adb kill-server' (the next adb call starts it again; if it hangs too, end adb.exe in Task Manager), or cold-boot the emulator: npm run e2e:emulator -- -ColdBoot"
 
 function ConvertTo-ProcessArg([string]$Arg) {
   if ($Arg -eq '') { return '""' }
@@ -91,6 +91,57 @@ function Get-EmulatorSerial {
   $line = $r.Output -split "`r?`n" | Select-String -Pattern '^(emulator-\d+)\s+device$' | Select-Object -First 1
   if ($line) { return $line.Matches[0].Groups[1].Value }
   return $null
+}
+
+# --- Stale adb reverse tunnels (#144) ---------------------------------------
+# start-app.ps1 maps the emulator's localhost:<port> to Metro on the host with
+# 'adb reverse'. When that Metro is closed while Expo Go still uses it, Expo Go
+# retries about once a second, and the adb server answers each retry by
+# connecting to the closed host port. Windows refuses a connect to a closed
+# localhost port only after ~2 s, and adb waits that out before serving anything
+# else, so every adb command (and Maestro, which talks through adb) stalls, then
+# hangs. Seen 2026-12-11: 'adb devices' timed out, the adb server stuck in
+# SYN_SENT to 127.0.0.1:8082 with no Metro on 8082; a listener on 8082 brought
+# it back at once. This removes such tunnels. A tunnel to a port nothing listens
+# on serves no one, so it is safe on a shared emulator.
+function Clear-StaleReverse {
+  $listening = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.LocalPort } | Sort-Object -Unique)
+  $server = Get-NetTCPConnection -LocalPort 5037 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  $stuck = @()
+  if ($server) {
+    $stuck = @(Get-NetTCPConnection -OwningProcess $server.OwningProcess -State SynSent -ErrorAction SilentlyContinue |
+      Where-Object { $listening -notcontains [int]$_.RemotePort -and [System.Net.IPAddress]::IsLoopback([System.Net.IPAddress]::Parse($_.RemoteAddress)) } |
+      Sort-Object RemotePort -Unique)
+  }
+  # While adb is stuck on a port, hold that port open: the system accepts the
+  # connects into the listener's backlog, so adb gets through at once and
+  # answers the commands below.
+  $holds = @(foreach ($c in $stuck) {
+    try {
+      $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse($c.RemoteAddress), [int]$c.RemotePort)
+      $l.Start()
+      Write-Host "adb is stuck connecting to port $($c.RemotePort), where nothing listens any more (a closed Metro): holding it open to clear the tunnel..."
+      $l
+    } catch { }
+  })
+  try {
+    $serial = Get-EmulatorSerial
+    if (-not $serial) { return }
+    $list = (Invoke-Adb -AdbArgs @('-s', $serial, 'reverse', '--list')).Output
+    foreach ($line in $list -split "`r?`n") {
+      # '<transport> tcp:<device port> tcp:<host port>'
+      if ($line -notmatch '(tcp:\d+)\s+tcp:(\d+)\s*$') { continue }
+      $device = $Matches[1]
+      $hostPort = [int]$Matches[2]
+      if ($listening -contains $hostPort) { continue }
+      [void](Invoke-Adb -AdbArgs @('-s', $serial, 'reverse', '--remove', $device))
+      Write-Host "Removed a stale adb reverse tunnel to host port $hostPort (nothing listens there; it stalls adb while Expo Go retries it)."
+    }
+  } catch {
+    # Best effort: the caller's own adb calls report a server that still hangs.
+  } finally {
+    foreach ($l in $holds) { $l.Stop() }
+  }
 }
 
 # Every checkout's runs share one emulator: two Maestro runs at once tap over

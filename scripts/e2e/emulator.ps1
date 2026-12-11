@@ -13,6 +13,9 @@ param(
 )
 . "$PSScriptRoot\common.ps1"
 
+# A closed Metro's tunnel hangs adb (#144): clear it before anything talks to adb.
+Clear-StaleReverse
+
 if ($ColdBoot) {
   Assert-NoMaestroRun
   try { $serial = Get-EmulatorSerial }
