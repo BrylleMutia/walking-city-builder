@@ -421,15 +421,19 @@ function Get-Median([double[]]$Values) {
 # Seconds each Maestro tap took (command start to finish) in every maestro.log
 # under $Dir. A healthy emulator taps in ~3 s; a degraded one never goes idle and
 # every tap waits out UIAutomator's ~10 s idle timeout (#138).
+# Maestro 2.12.1 logs a run of several flows through its console listener
+# ('CliConsoleListener.onCommandStart: Tap on ... RUNNING'), but a single flow
+# file (the preflight) through 'MaestroCommandRunner.runCommands$lambda$0: Tap on
+# ... RUNNING': both count. The anchored end skips its 'Tap on ... metadata' lines.
 $SlowTapSeconds = 8
 function Get-TapSeconds([string]$Dir) {
   $times = @()
   foreach ($log in Get-ChildItem -Path $Dir -Recurse -Filter maestro.log -ErrorAction SilentlyContinue) {
     $start = $null
     foreach ($line in Get-Content -LiteralPath $log.FullName -Encoding utf8) {
-      if ($line -match '^(\d\d:\d\d:\d\d\.\d+) .*onCommandStart: Tap on .* RUNNING') {
+      if ($line -match '^(\d\d:\d\d:\d\d\.\d+) .*(?:onCommandStart|runCommands\$lambda\$\d+): Tap on .* RUNNING$') {
         $start = [timespan]::Parse($Matches[1])
-      } elseif ($start -and $line -match '^(\d\d:\d\d:\d\d\.\d+) .*onCommandFinished: Tap on .* (COMPLETED|FAILED)') {
+      } elseif ($start -and $line -match '^(\d\d:\d\d:\d\d\.\d+) .*(?:onCommandFinished|runCommands\$lambda\$\d+): Tap on .* (COMPLETED|FAILED)$') {
         $span = [timespan]::Parse($Matches[1]) - $start
         if ($span.TotalSeconds -lt 0) { $span += [timespan]::FromDays(1) }
         $times += $span.TotalSeconds
@@ -438,6 +442,17 @@ function Get-TapSeconds([string]$Dir) {
     }
   }
   return $times
+}
+
+# The game server's host name (EXPO_PUBLIC_SUPABASE_URL in .env), for the
+# preflight's network check; $null without one.
+function Get-GameServerHost {
+  $envFile = Join-Path $ProjectRoot '.env'
+  if (-not (Test-Path $envFile)) { return $null }
+  $line = Get-Content $envFile | Where-Object { $_ -match '^\s*EXPO_PUBLIC_SUPABASE_URL\s*=' } | Select-Object -First 1
+  if (-not $line) { return $null }
+  $url = ($line -split '=', 2)[1].Trim().Trim('"', "'")
+  try { return ([Uri]$url).Host } catch { return $null }
 }
 
 function Format-Duration([double]$Seconds) {

@@ -1,0 +1,12 @@
+# The run's preflight: run.ps1 runs this once before the flows (not a flow of its
+# own; nothing in config.yaml calls it). ensure-open.yaml brings the app up and ends
+# with the guest guard (#132); then one tap on the Home tab, which changes nothing
+# a flow relies on, so run.ps1 can time a tap and stop a run on a slow emulator
+# before it starts failing on timing (#142). run.ps1 passes METRO_URL, and COLD
+# when Expo Go must restart.
+appId: host.exp.exponent
+---
+- runFlow: ensure-open.yaml
+- tapOn:
+    id: tab-index
+    retryTapIfNoChange: false
