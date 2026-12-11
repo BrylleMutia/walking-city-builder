@@ -444,6 +444,32 @@ function Get-TapSeconds([string]$Dir) {
   return $times
 }
 
+# What the emulator and the host look like right now, into $Path: written when
+# taps are slow, so the next slow emulator leaves evidence (#144: the cause is
+# still unknown; host load, RAM and restarting Expo Go alone were ruled out).
+function Save-EmulatorDiagnostics([string]$Serial, [string]$Path) {
+  $lines = @("$(Get-Date -Format s) slow taps: emulator and host state")
+  try {
+    $os = Get-CimInstance Win32_OperatingSystem
+    $cpu = (Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average
+    $qemu = @(Get-Process -Name 'qemu-system-*' -ErrorAction SilentlyContinue | ForEach-Object { "pid $($_.Id) started $($_.StartTime) WS $([int]($_.WorkingSet64 / 1MB)) MB" })
+    $lines += "host: free RAM $([int]($os.FreePhysicalMemory / 1KB)) MB, CPU $cpu %, node processes $(@(Get-Process node -ErrorAction SilentlyContinue).Count), qemu $($qemu -join '; ')"
+  } catch { $lines += "host: $($_.Exception.Message)" }
+  $commands = [ordered]@{
+    'uptime (s)' = @('cat', '/proc/uptime')
+    'memory' = @('head', '-3', '/proc/meminfo')
+    'top' = @('top', '-b', '-n', '1', '-m', '12')
+    'Expo Go memory' = @('dumpsys', 'meminfo', 'host.exp.exponent')
+  }
+  foreach ($name in $commands.Keys) {
+    try { $out = (Invoke-Adb -AdbArgs (@('-s', $Serial, 'shell') + $commands[$name]) -TimeoutSec 20).Output }
+    catch { $out = $_.Exception.Message }
+    $lines += "--- $name"
+    $lines += $out
+  }
+  $lines | Out-File -Encoding utf8 $Path
+}
+
 # The game server's host name (EXPO_PUBLIC_SUPABASE_URL in .env), for the
 # preflight's network check; $null without one.
 function Get-GameServerHost {

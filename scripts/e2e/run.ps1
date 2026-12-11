@@ -268,8 +268,9 @@ try {
     $probeMedian = Get-Median $probeTaps
     Write-Host ('Preflight taps: median {0:N1} s over {1} tap(s).' -f $probeMedian, $probeTaps.Count)
     if ($probeMedian -gt $SlowTapSeconds) {
+      Save-EmulatorDiagnostics $serial (Join-Path $out 'slow-diagnostics.txt')
       $slowMsg = ('Maestro taps are slow (median {0:N1} s, healthy ~3.5 s): the emulator may be degraded, and the flows would fail on timing. ' +
-        'Cold-boot it (npm run e2e:emulator -- -ColdBoot) and run again.') -f $probeMedian
+        'Cold-boot it (npm run e2e:emulator -- -ColdBoot) and run again. Its state is in slow-diagnostics.txt in the artifacts.') -f $probeMedian
       if ($IgnoreSlow) { Write-Host "$slowMsg Running anyway (-IgnoreSlow)." -ForegroundColor Yellow }
       else { throw "Stopped before any flow. $slowMsg To run anyway, add -IgnoreSlow." }
     }
@@ -326,6 +327,8 @@ if ($taps.Count) {
   $tapMedian = Get-Median $taps
   Write-Host ('Taps: median {0:N1} s over {1} taps' -f $tapMedian, $taps.Count)
   if ($tapMedian -gt $SlowTapSeconds) {
+    $diag = Join-Path $out 'slow-diagnostics.txt'
+    if (-not (Test-Path $diag)) { Save-EmulatorDiagnostics $serial $diag }
     Write-Host ('Maestro taps are slow (median {0:N1} s): the emulator may be degraded. Cold-boot it (npm run e2e:emulator -- -ColdBoot) and run again before reading failures as app bugs.' -f $tapMedian) -ForegroundColor Yellow
   }
 }
