@@ -22,6 +22,7 @@ npm run e2e -- -Headless                     # no emulator window
 npm run e2e -- -FullMotion                   # keep the emulator's animations on
 npm run e2e -- -Avd loro-verification-api35  # another emulator
 npm run e2e:emulator                         # just boot the emulator
+npm run e2e:emulator -- -ColdBoot            # shut the running emulator down, boot it without the snapshot
 npm run e2e:shot -- -Name home               # screenshot of whatever is on screen
 ```
 
@@ -67,6 +68,8 @@ After each run `run.ps1` notes Expo Go's pid, the motion mode, the Metro URL and
 ### Reduced motion (default)
 
 Maestro waits for the screen to stop changing before and after every tap and swipe, and the app's ambient loops (breathing arrows, the carousel, Skia effects) never stop, so each step used to idle until its timeout. `run.ps1` therefore sets the emulator's three animation scales (`animator_duration_scale`, `transition_animation_scale`, `window_animation_scale`) to 0 for the run, which Android reports as reduced motion: most of the app's loops stop (the sealed pack still floats) and Reanimated finishes every spring at once. The old values are put back in a `finally`, and are also saved to `%TEMP%\stridewood-e2e-motion.txt` first, so a run that gets killed is undone by the next one. That file is deleted only once every value is written and reads back as saved. When the emulator can't be reached (frozen, shut down, adb stuck), the run warns, ends with "Animation scales NOT restored" and a non-zero exit even if the flows passed, and keeps the file; the next run restores it before anything else, and refuses to start if it still can't.
+
+**Cold boot.** `npm run e2e:emulator -- -ColdBoot` restarts the emulator for real (#141): with one running it prints "Shutting down the running emulator for a cold boot...", sends `adb emu kill`, waits up to 60 s for `qemu-system-x86_64` to exit, then boots without loading the quick-boot snapshot (`-no-snapshot-load`; the snapshot itself is kept). It refuses while a Maestro run uses the emulator, and when adb doesn't answer or qemu won't exit it stops without booting anything, so you never end up with two emulators. Without `-ColdBoot` a running emulator is reused as it is. Before #141, `-ColdBoot` did nothing on a running emulator.
 
 **adb timeouts.** Every adb call goes through `Invoke-Adb` (`common.ps1`), which kills adb after a timeout (15 s for most calls, 20 s for `adb devices`, longer for `install` and `logcat`) instead of waiting forever. A message like "adb devices did not answer within 20 s" means the adb server or the emulator is stuck: run `adb kill-server` (the next adb call starts it again), or cold-boot the emulator with `npm run e2e:emulator -- -ColdBoot`.
 

@@ -21,7 +21,7 @@ Before any run, tell the user the estimate (the runner prints it per flow); duri
 ## 2. Launch
 
 `npm run e2e` does it all: boots the `Pixel_10_Pro` emulator, starts this checkout's Metro (`--go`, local, port 8082 or the next free one up to 8099), installs the matching Expo Go, sets `adb reverse`, and turns the animation scales off for the run (`-FullMotion` keeps them on, only for animation changes).
-- Just the emulator: `npm run e2e:emulator` (`-- -ColdBoot` when it starts broken).
+- Just the emulator: `npm run e2e:emulator` (`-- -ColdBoot` when it starts broken or taps get slow; it shuts a running emulator down first).
 - Leave port 8081 alone: that's the tunnel server for the user's phone and dev build.
 - Never start Metro with `CI=1` (no file watching: Expo Go keeps getting old code).
 

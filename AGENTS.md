@@ -195,7 +195,7 @@ npm run e2e                  # full Maestro suite on the emulator (times in §7)
 npm run e2e -- -Flow 02-steps.yaml   # one flow (or a list: -Flow 03-buy-and-open,09-all-packs)
 npm run e2e:changed                  # only the flows this branch's changes need (add -- -DryRun to just print them)
 npm run e2e:smoke                    # quick core flows 00-04 (-Tags <tag,...> for any tag)
-npm run e2e:emulator [-- -ColdBoot]  # boot the emulator
+npm run e2e:emulator [-- -ColdBoot]  # boot the emulator (-ColdBoot shuts a running one down first, then boots it without the snapshot)
 npm run e2e:shot -- -Name foo        # screenshot the emulator → e2e-artifacts/shots/foo.png
 npx expo start --dev-client --tunnel # dev server for the Android dev build on the phone (8081)
 npx expo prebuild -p android --no-install                   # (re)generate android/ (git-ignored) after native changes

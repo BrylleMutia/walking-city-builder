@@ -93,6 +93,17 @@ function Get-EmulatorSerial {
   return $null
 }
 
+# Every checkout's runs share one emulator: two Maestro runs at once tap over
+# each other and both fail, and a cold boot would pull the device from under a
+# run. (Maestro runs as java.exe with this main class.)
+function Assert-NoMaestroRun {
+  $running = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
+    Where-Object { $_.CommandLine -match 'maestro\.cli\.AppKt' })
+  if ($running.Count -gt 0) {
+    throw "Another Maestro run is using the emulator (java.exe pid $($running[0].ProcessId)). Wait for it to finish, then run again."
+  }
+}
+
 # --- Animation scales (run.ps1's reduced motion) ----------------------------
 $ScaleNames = 'animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'
 

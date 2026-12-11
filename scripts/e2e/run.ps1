@@ -105,13 +105,7 @@ if (-not (Test-Path $Maestro)) {
   throw "Maestro not found. Install it from https://github.com/mobile-dev-inc/maestro/releases (see e2e/README.md)."
 }
 
-# Every checkout's runs share one emulator: two Maestro runs at once tap over
-# each other and both fail. (Maestro runs as java.exe with this main class.)
-$running = @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
-  Where-Object { $_.CommandLine -match 'maestro\.cli\.AppKt' })
-if ($running.Count -gt 0) {
-  throw "Another Maestro run is using the emulator (java.exe pid $($running[0].ProcessId)). Wait for it to finish, then run again."
-}
+Assert-NoMaestroRun
 
 & "$PSScriptRoot\emulator.ps1" -Avd $Avd -Headless:$Headless
 $MetroPort = Resolve-MetroPort
