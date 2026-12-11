@@ -332,9 +332,8 @@ function Get-FlowEstimate([string[]]$Names, $Map, [switch]$Alone) {
   foreach ($name in $Names) {
     $times = if ($history.ContainsKey($name)) { @($history[$name] | Select-Object -First 5) } else { @() }
     if ($times.Count) {
-      $sorted = @($times | Sort-Object)
-      $n = $sorted.Count
-      $median = if ($n % 2) { $sorted[[int](($n - 1) / 2)] } else { ($sorted[$n / 2 - 1] + $sorted[$n / 2]) / 2 }
+      $n = $times.Count
+      $median = Get-Median $times
       $source = if ($n -eq 1) { 'history, 1 run' } else { "history, median of $n runs" }
       [pscustomobject]@{ Name = $name; Seconds = [int][math]::Round($median); Source = $source }
     } else {
@@ -347,6 +346,36 @@ function Get-FlowEstimate([string[]]$Names, $Map, [switch]$Alone) {
       }
     }
   }
+}
+
+function Get-Median([double[]]$Values) {
+  $sorted = @($Values | Sort-Object)
+  $n = $sorted.Count
+  if ($n -eq 0) { return $null }
+  if ($n % 2) { return $sorted[[int](($n - 1) / 2)] }
+  return ($sorted[$n / 2 - 1] + $sorted[$n / 2]) / 2
+}
+
+# Seconds each Maestro tap took (command start to finish) in every maestro.log
+# under $Dir. A healthy emulator taps in ~3 s; a degraded one never goes idle and
+# every tap waits out UIAutomator's ~10 s idle timeout (#138).
+$SlowTapSeconds = 8
+function Get-TapSeconds([string]$Dir) {
+  $times = @()
+  foreach ($log in Get-ChildItem -Path $Dir -Recurse -Filter maestro.log -ErrorAction SilentlyContinue) {
+    $start = $null
+    foreach ($line in Get-Content -LiteralPath $log.FullName -Encoding utf8) {
+      if ($line -match '^(\d\d:\d\d:\d\d\.\d+) .*onCommandStart: Tap on .* RUNNING') {
+        $start = [timespan]::Parse($Matches[1])
+      } elseif ($start -and $line -match '^(\d\d:\d\d:\d\d\.\d+) .*onCommandFinished: Tap on .* (COMPLETED|FAILED)') {
+        $span = [timespan]::Parse($Matches[1]) - $start
+        if ($span.TotalSeconds -lt 0) { $span += [timespan]::FromDays(1) }
+        $times += $span.TotalSeconds
+        $start = $null
+      }
+    }
+  }
+  return $times
 }
 
 function Format-Duration([double]$Seconds) {

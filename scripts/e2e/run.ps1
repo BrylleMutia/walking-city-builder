@@ -247,6 +247,16 @@ if (Test-Path $report) {
 Write-Host ''
 Write-Host ('Artifacts: {0} ({1} screenshots, report.xml, logcat.txt); flows took {2:N0} s (estimate ~{3} s)' -f $out, $shots, $seconds, $flowSeconds)
 Write-Host "Total: $(Format-Duration $clock.Elapsed.TotalSeconds) (estimate ~$(Format-Duration $estimateTotal))"
+# Slow taps on every screen mean the emulator, not the app: such a run also
+# fails checks on short-lived text like toasts (#138).
+$taps = @(Get-TapSeconds $out)
+if ($taps.Count) {
+  $tapMedian = Get-Median $taps
+  Write-Host ('Taps: median {0:N1} s over {1} taps' -f $tapMedian, $taps.Count)
+  if ($tapMedian -gt $SlowTapSeconds) {
+    Write-Host ('Maestro taps are slow (median {0:N1} s): the emulator may be degraded. Cold-boot it (npm run e2e:emulator -- -ColdBoot) and run again before reading failures as app bugs.' -f $tapMedian) -ForegroundColor Yellow
+  }
+}
 if ($code -ne 0) { Write-Host 'E2E FAILED' -ForegroundColor Red } else { Write-Host 'E2E PASSED' -ForegroundColor Green }
 if (-not $restored) {
   # The flows may have passed, but the emulator is left in reduced motion.

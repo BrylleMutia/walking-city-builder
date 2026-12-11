@@ -70,6 +70,8 @@ Maestro waits for the screen to stop changing before and after every tap and swi
 
 **adb timeouts.** Every adb call goes through `Invoke-Adb` (`common.ps1`), which kills adb after a timeout (15 s for most calls, 20 s for `adb devices`, longer for `install` and `logcat`) instead of waiting forever. A message like "adb devices did not answer within 20 s" means the adb server or the emulator is stuck: run `adb kill-server` (the next adb call starts it again), or cold-boot the emulator with `npm run e2e:emulator -- -ColdBoot`.
 
+**Slow taps.** After every run `run.ps1` prints the median tap time from the run's `maestro.log` files (`Get-TapSeconds` in `common.ps1`); a healthy emulator taps in ~3–4 s. Over 8 s it prints a yellow warning: the emulator may be degraded. On 2026-12-10 every tap took ~12 s on every screen (the device never went idle, so each tap waited out UIAutomator's ~10 s idle timeout), and checks on short-lived text such as the "Your cards are safe" toast failed while the app worked (#138). Cold-boot the emulator (`npm run e2e:emulator -- -ColdBoot`) and run again before reading such failures as app bugs.
+
 The app reads reduced motion once, when its JS starts, so `run.ps1` restarts the app once when the motion mode changed (see the stamp above): expect ~1 extra minute on the first run after a `-FullMotion` run (and vice versa).
 
 Reduced motion also showed where the app itself mishandled it: entering animations stayed invisible (#76, fixed), and the sealed pack keeps floating (#77).

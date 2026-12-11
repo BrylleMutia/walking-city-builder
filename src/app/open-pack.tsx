@@ -53,6 +53,8 @@ export default function OpenPackScreen() {
       toast.success('Your cards are safe', {
         id: 'pack-closed',
         description: 'They’re already in your collection, ready to build.',
+        // A title and a full sentence take longer to read than the default 4 s.
+        duration: 6000,
       });
     }
     if (router.canGoBack()) router.back();
