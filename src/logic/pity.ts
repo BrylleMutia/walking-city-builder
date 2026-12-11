@@ -155,3 +155,44 @@ export function shopPityTag(pity: Pity): 'soon' | 'guaranteed' | null {
   if (nextPackGuarantee(pity) === 'legendary') return 'guaranteed';
   return inSoftPity(pity.sinceLegendary) ? 'soon' : null;
 }
+
+/** How the pack summary's meter tells this pack's story (#123). */
+export interface SummaryPity {
+  /** Counts the meter steps through, one pip each, starting from `before.sinceLegendary`. */
+  steps: number[];
+  /** A Legendary was in the pack: after the last step the meter drains to 0 with a gold sweep. */
+  drains: boolean;
+  /** The count the meter rests at. */
+  end: number;
+  line: string;
+  /** `legendary`: the pack's Legendary, gold. `epic`: the Epic floor, a quieter line. `soft`: the plain caption. */
+  tone: 'legendary' | 'epic' | 'soft';
+}
+
+/**
+ * What one pack did to the meter, as the summary shows it. A Legendary lights
+ * its own pack's pip (the star when the guarantee paid) before the meter drains.
+ * Otherwise the meter steps up to the new count: one pip normally, more when the
+ * cached `before` was behind the server, none when it was ahead.
+ */
+export function summaryPity({ before, after, guaranteed }: PackPity): SummaryPity {
+  const from = before.sinceLegendary;
+  const to = after.sinceLegendary;
+  if (to === 0) {
+    const n = Math.min(from + 1, PITY.hard);
+    return {
+      steps: [n],
+      drains: true,
+      end: 0,
+      line: guaranteed === 'legendary' ? 'Your meter paid off' : `Lucky! Found in pack ${n}`,
+      tone: 'legendary',
+    };
+  }
+  const steps = Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i + 1);
+  if (guaranteed === 'epic') return { steps, drains: false, end: to, line: 'Your meter guaranteed an Epic', tone: 'epic' };
+  let line: string;
+  if (nextPackGuarantee(after) === 'legendary') line = 'Legendary guaranteed next pack';
+  else if (inSoftPity(to)) line = `Odds rising: ${pctLabel(legendaryPackChance(to))} next pack`;
+  else line = `Legendary within ${packs(packsToGuarantee(to))}`;
+  return { steps, drains: false, end: to, line, tone: 'soft' };
+}
