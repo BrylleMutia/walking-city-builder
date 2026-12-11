@@ -1,5 +1,6 @@
-"""Synthesise the pack sounds: the reveal chimes (assets/sounds/reveal-<rarity>.wav)
-and the wrapper tear (tear-grain-1..3.wav, tear-open.wav).
+"""Synthesise the pack sounds: the reveal chimes (assets/sounds/reveal-<rarity>.wav),
+the wrapper tear (tear-grain-1..3.wav, tear-open.wav) and the Legendary meter's
+pip tick in the pack summary (pity-tick.wav).
 
 Original sounds made from sine partials with simple envelopes (no samples, no
 third-party audio). Each rarity is one step richer than the last:
@@ -162,6 +163,15 @@ def tear_open():
     return b
 
 
+def pity_tick():
+    """One pip of the Legendary meter filling: a short, soft wooden blip, well
+    under the common chime so a row of them stays in the background."""
+    b = buffer(0.12)
+    add_tone(b, 0.0, 1568.0, 0.5, 0.022, PLUCK, attack=0.002)
+    add_tone(b, 0.0, 784.0, 0.25, 0.03, attack=0.002)
+    return b
+
+
 # Peak level per file: commons stay quiet, the legendary is the loudest; the tear
 # stays under the chimes so a fast rip never drowns out a reveal.
 SOUNDS = {
@@ -174,6 +184,7 @@ SOUNDS = {
     "tear-grain-2": (tear_grain(12, 0.065, 0.65), 0.4),
     "tear-grain-3": (tear_grain(13, 0.06, 0.45), 0.4),
     "tear-open": (tear_open, 0.6),
+    "pity-tick": (pity_tick, 0.28),
 }
 
 

@@ -29,6 +29,22 @@ const VARIANTS = {
     ink: true,
     icon: 'star' as const,
   },
+  // A sealed pack whose guarantee is due (the pack screen, #123). Epic takes its dark shade:
+  // white on the main purple is too faint at this size.
+  'guaranteed-legendary': {
+    label: 'GUARANTEED LEGENDARY',
+    a11y: 'Guaranteed Legendary in this pack',
+    color: RARITY_COLOR.legendary.main,
+    ink: true,
+    icon: 'star' as const,
+  },
+  'guaranteed-epic': {
+    label: 'GUARANTEED EPIC',
+    a11y: 'Guaranteed Epic or better in this pack',
+    color: RARITY_COLOR.epic.dark,
+    ink: false,
+    icon: 'star' as const,
+  },
 } as const;
 
 /** One breath of the halo, as on the notification bell's dot. */
@@ -47,7 +63,8 @@ export interface GlowTagProps {
 /**
  * A small label chip that catches the eye on artwork: a halo in its own colour breathes out
  * of it and a light sheen sweeps across every few seconds. `new` is orange, `completed` green
- * with a tick, `soon` and `guaranteed` (the Legendary meter) gold. Reduced motion keeps a still halo and drops the sheen.
+ * with a tick, `soon` and `guaranteed` (the Legendary meter) gold, and the sealed pack's
+ * `guaranteed-legendary` (gold) / `guaranteed-epic` (purple). Reduced motion keeps a still halo and drops the sheen.
  */
 export function GlowTag({ variant, testID }: GlowTagProps) {
   const v = VARIANTS[variant];

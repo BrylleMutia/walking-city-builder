@@ -118,6 +118,9 @@ tags:
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
+# The set's Legendary meter fills under the set progress (#123).
+- assertVisible:
+    id: pack-pity-meter
 - takeScreenshot: 03-summary
 # "Open another" is offered only while the player can afford one more pack.
 # In the suite (300 + ~50 Wood) it isn't.

@@ -16,6 +16,7 @@ import {
   pityHeadline,
   pityOf,
   shopPityTag,
+  summaryPity,
 } from './pity';
 
 const pct = (p: number) => Math.round(p * 1000) / 10;
@@ -214,5 +215,59 @@ describe('shopPityTag', () => {
     expect(tag(10)).toBe('soon');
     expect(tag(11)).toBe('guaranteed');
     expect(tag(12)).toBe('guaranteed');
+  });
+});
+
+describe('summaryPity', () => {
+  const p = (l: number, e = 0) => ({ sinceLegendary: l, sinceEpic: e });
+
+  it('steps one pip for a pack without a Legendary', () => {
+    expect(summaryPity({ before: p(3, 1), after: p(4, 2), guaranteed: null })).toEqual({
+      steps: [4],
+      drains: false,
+      end: 4,
+      line: 'Legendary within 8 packs',
+      tone: 'soft',
+    });
+  });
+
+  it('says the odds in the soft zone and the guarantee when it is due next', () => {
+    expect(summaryPity({ before: p(6), after: p(7), guaranteed: null }).line).toBe('Odds rising: 22% next pack');
+    expect(summaryPity({ before: p(10), after: p(11), guaranteed: null }).line).toBe('Legendary guaranteed next pack');
+    expect(summaryPity({ before: p(0), after: p(1), guaranteed: null }).line).toBe('Legendary within 11 packs');
+  });
+
+  it('lights the finding pack, then drains, for a lucky Legendary', () => {
+    expect(summaryPity({ before: p(4, 2), after: p(0), guaranteed: null })).toEqual({
+      steps: [5],
+      drains: true,
+      end: 0,
+      line: 'Lucky! Found in pack 5',
+      tone: 'legendary',
+    });
+    expect(summaryPity({ before: p(0), after: p(0), guaranteed: null }).line).toBe('Lucky! Found in pack 1');
+  });
+
+  it('credits the meter when the guarantee paid, lighting the star', () => {
+    expect(summaryPity({ before: p(11, 5), after: p(0), guaranteed: 'legendary' })).toMatchObject({
+      steps: [12],
+      drains: true,
+      line: 'Your meter paid off',
+    });
+  });
+
+  it('gives the Epic floor a quieter line', () => {
+    expect(summaryPity({ before: p(5, 4), after: p(6, 0), guaranteed: 'epic' })).toEqual({
+      steps: [6],
+      drains: false,
+      end: 6,
+      line: 'Your meter guaranteed an Epic',
+      tone: 'epic',
+    });
+  });
+
+  it('catches up from a stale before, and never steps backwards', () => {
+    expect(summaryPity({ before: p(2), after: p(5), guaranteed: null }).steps).toEqual([3, 4, 5]);
+    expect(summaryPity({ before: p(6), after: p(3), guaranteed: null })).toMatchObject({ steps: [], end: 3 });
   });
 });

@@ -35,14 +35,17 @@ import { Glitter } from '../components/effects/Glitter';
 import { RevealBackdrop, RevealOverlay, type RevealFxValues } from '../components/effects/RevealFx';
 import { MAX_TILT_DEG } from '../components/effects/tilt';
 import { BoosterPack } from '../components/pack/BoosterPack';
+import { PackPityMeter } from '../components/pity/PackPityMeter';
 import { flapTopY, makePackGeometry } from '../components/pack/packGeometry';
 import { RARITY_COLOR, RARITY_LABEL, rarityTier } from '../data/rarity';
 import type { CardSet } from '../data/sets/types';
 import { AppText } from '../components/ui/AppText';
+import { GlowTag } from '../components/ui/GlowTag';
 import { PillButton, formatNumber } from '../components/ui/kit';
 import { haptic } from '../lib/haptics';
 import { sound } from '../lib/sound';
 import { rarityFlags, type PackCard } from '../logic/openPack';
+import { nextPackGuarantee } from '../logic/pity';
 import { REVEAL_FX, teaseFor, trembleAt } from '../logic/revealFx';
 import type { PackNews } from '../state/gameLogic';
 import { entrance, fadeIn, popIn } from '../theme/motion';
@@ -87,6 +90,9 @@ const LABEL_POP = new Keyframe({
   100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.inOut(Easing.quad) },
 }).duration(260);
 const LABEL_FADE = FadeIn.duration(180);
+
+/** The "Set complete!" confetti's run; the Legendary meter waits for it (#123). */
+const COMPLETE_MS = 1000;
 
 /** Space kept clear at the bottom for the hint text / buttons. */
 const HUD_SPACE = 110;
@@ -333,7 +339,7 @@ export const PackSession = memo(function PackSession({
             ]);
             sound.celebrate();
             setCompleteBurst(true);
-            if (!reduceMotion) completeClock.set(withTiming(1, { duration: 1000, easing: Easing.linear }));
+            if (!reduceMotion) completeClock.set(withTiming(1, { duration: COMPLETE_MS, easing: Easing.linear }));
           }, DEAL_DELAY_MS + (reduceMotion ? 0 : dealMs));
         }
         persist.set(withTiming(0, { duration: 250 }));
@@ -452,6 +458,10 @@ export const PackSession = memo(function PackSession({
   });
 
   const packLeft = (width - geo.width) / 2;
+  // This pack was bought with its set's guarantee due: the sealed pack says so.
+  const guarantee = news ? nextPackGuarantee(news.pity.before) : null;
+  // The meter fills once the deal is over, and after "Set complete!"'s confetti when there is one.
+  const pityDelayMs = DEAL_DELAY_MS + (reduceMotion ? 0 : dealMs + (news?.completed ? COMPLETE_MS : 0));
   const best = cards[cards.length - 1].rarity;
   const hasFoil = cards.some((c) => c.foil);
   const current = cards[Math.min(topIndex, cards.length - 1)];
@@ -511,6 +521,9 @@ export const PackSession = memo(function PackSession({
             drawn={drawn}
           />
           {phase === 'sealed' && packShown && <TearGuide width={geo.width} y={geo.tearY} progress={progress} />}
+          {phase === 'sealed' && packShown && guarantee && (
+            <GuaranteedChip guarantee={guarantee} width={geo.width} progress={progress} />
+          )}
         </View>
       </Animated.View>
 
@@ -611,6 +624,7 @@ export const PackSession = memo(function PackSession({
                 </AppText>
               </View>
             )}
+            {news && <PackPityMeter pity={news.pity} delayMs={pityDelayMs} testID="pack-pity-meter" />}
             {!onOpenAnother && nextPackSteps !== undefined && nextPackSteps > 0 && (
               <AppText tone="soft" className="text-sm text-center" testID="pack-next-steps">
                 About {formatNumber(nextPackSteps)} more steps to your next pack
@@ -679,6 +693,29 @@ function TearGuide({ width, y, progress }: { width: number; y: number; progress:
   );
 }
 
+/**
+ * Above a sealed pack whose guarantee is due: what this pack is sure to hold. It rides with the
+ * pack (so it waits for the wrapper art with it, #115) and steps aside once a tear starts.
+ */
+function GuaranteedChip({
+  guarantee,
+  width,
+  progress,
+}: {
+  guarantee: 'legendary' | 'epic';
+  width: number;
+  progress: SharedValue<number>;
+}) {
+  const style = useAnimatedStyle(() => ({
+    opacity: withTiming(progress.value > 0.02 ? 0 : 1, { duration: 150 }),
+  }));
+  return (
+    <Animated.View pointerEvents="none" style={[styles.guaranteed, { width }, style]}>
+      <GlowTag variant={`guaranteed-${guarantee}`} testID="pack-guaranteed" />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   packBack: {
     position: 'absolute',
@@ -717,6 +754,12 @@ const styles = StyleSheet.create({
     width: 260,
     height: 120,
     alignSelf: 'center',
+  },
+  guaranteed: {
+    position: 'absolute',
+    top: -36,
+    left: 0,
+    alignItems: 'center',
   },
   tearGuide: {
     position: 'absolute',
