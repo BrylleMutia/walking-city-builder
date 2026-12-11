@@ -137,10 +137,27 @@ $metroUrl = "exp://localhost:$MetroPort"
 # (Restore-AnimationScales in common.ps1 keeps the file until they're back).
 $savedScales = Join-Path $env:TEMP 'stridewood-e2e-motion.txt'
 # Expo Go's pid, the motion mode it started under and the bundle it loaded
-# (Metro URL + checkout), written after each run.
+# (Metro URL + checkout, the Metro process and the commit), written after each
+# run. A Metro restart or a new commit in the same checkout can leave Expo Go on
+# a bundle Fast Refresh never replaces (#143: a branch switch kept the old
+# testIDs). Uncommitted edits aren't in it: a running Metro delivers those.
 $appState = Join-Path $env:TEMP 'stridewood-e2e-app.txt'
 $mode = if ($FullMotion) { 'full' } else { 'reduced' }
-function Get-AppStamp([string]$AppPid) { return "$AppPid $mode $metroUrl $ProjectRoot" }
+$metroPid = (Get-NetTCPConnection -LocalPort $MetroPort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
+$head = (& git -C $ProjectRoot rev-parse HEAD 2>$null)
+$stampParts = [ordered]@{ motion = $mode; bundle = "$metroUrl $ProjectRoot"; metro = "pid $metroPid"; commit = "$head" }
+function Get-AppStamp([string]$AppPid) {
+  return (@("app=$AppPid") + @($stampParts.Keys | ForEach-Object { "$_=$($stampParts[$_])" })) -join '|'
+}
+# Why a saved stamp doesn't match: the parts that changed, for the restart message.
+function Get-StampChange([string]$Last, [string]$AppPid) {
+  $old = @{}
+  foreach ($part in $Last -split '\|') { $kv = $part -split '=', 2; if ($kv.Count -eq 2) { $old[$kv[0]] = $kv[1] } }
+  if (-not $old.Count) { return 'no stamp from an earlier run' }
+  $changed = @(if ($old['app'] -ne $AppPid) { 'Expo Go restarted outside a run' })
+  $changed += @($stampParts.Keys | Where-Object { $old[$_] -ne $stampParts[$_] } | ForEach-Object { "$_ changed" })
+  return $changed -join ', '
+}
 
 function Get-AdbText([string[]]$AdbArgs, [int]$TimeoutSec = 15) {
   return Invoke-AdbChecked -AdbArgs (@('-s', $serial, 'shell') + $AdbArgs) -TimeoutSec $TimeoutSec
@@ -168,7 +185,8 @@ try {
   # The app reads reduced motion once, when its JS starts (Reanimated's
   # useReducedMotion), so an Expo Go started under the other mode is restarted
   # once before the flows. So is one showing another checkout's bundle (another
-  # worktree's run, on its own Metro port), or one this script didn't see:
+  # worktree's run, on its own Metro port), one whose Metro restarted or whose
+  # checkout moved to another commit since (#143), or one this script didn't see:
   # ensure-open.yaml reuses any app that shows its tabs. When Expo Go isn't
   # running, the flows open it themselves.
   # Guest only (#132): the flows reset the player, spend Wood and delete cities,
@@ -180,7 +198,7 @@ try {
   $appPid = Get-AppPid
   $last = if (Test-Path $appState) { (Get-Content $appState -Raw).Trim() } else { '' }
   if ($appPid -and $last -ne (Get-AppStamp $appPid)) {
-    Write-Host "Restarting Expo Go on this checkout's bundle ($metroUrl) with $mode motion..."
+    Write-Host "Restarting Expo Go on this checkout's bundle ($metroUrl) with $mode motion ($(Get-StampChange $last $appPid))..."
     & $Maestro --device $serial test (Join-Path $flows 'shared\ensure-open.yaml') `
       -e "METRO_URL=$metroUrl" -e 'COLD=true' `
       --test-output-dir (Join-Path $out 'cold-start') `
