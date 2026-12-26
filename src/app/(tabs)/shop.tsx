@@ -11,6 +11,7 @@ import { Card, Meta, SectionHeader, WoodPill, formatNumber } from '../../compone
 import { ConnectionChip } from '../../components/ui/ConnectionChip';
 import { Screen } from '../../components/ui/Screen';
 import { Tap } from '../../components/ui/Tap';
+import { WalletSpot } from '../../components/ui/WalletSpot';
 import { WoodIcon } from '../../components/ui/WoodIcon';
 import {
   SET_LISTINGS,
@@ -22,13 +23,14 @@ import {
   type SetListing,
 } from '../../data/sets';
 import { pityOf, shopPityTag, type PityBySet } from '../../logic/pity';
+import { shownWood } from '../../logic/streakRewards';
 import { collectedCount, setBadge } from '../../state/gameLogic';
 import { useScreenStore } from '../../state/useScreenStore';
 import { cardShadow, colors } from '../../theme/tokens';
 
 export default function ShopScreen() {
   const { width } = useWindowDimensions();
-  const balance = useScreenStore((s) => s.balance);
+  const wallet = useScreenStore(shownWood);
   const collection = useScreenStore((s) => s.collection);
   const pity = useScreenStore((s) => s.pity);
   const refreshAll = useScreenStore((s) => s.refreshAll);
@@ -45,7 +47,9 @@ export default function ShopScreen() {
             Pack shop
           </AppText>
         </View>
-        <WoodPill balance={balance} />
+        <WalletSpot>
+          <WoodPill balance={wallet} />
+        </WalletSpot>
       </View>
       <ConnectionChip className="mt-3" />
 

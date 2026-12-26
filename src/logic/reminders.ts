@@ -33,7 +33,7 @@ export interface ReminderSettings {
 }
 
 /** The last-known state the plan is made from. */
-export type ReminderSnapshot = Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'goal' | 'balance'> & {
+export type ReminderSnapshot = Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'streakInfo' | 'goal' | 'balance'> & {
   /** The balance a pack-ready reminder was last planned for (null: none since the last purchase). */
   packReadyNotifiedFor: number | null;
 };
@@ -96,6 +96,7 @@ export function planReminders(
     history: stale ? { ...snapshot.history, [snapshot.dateKey]: snapshot.stepsToday } : snapshot.history,
     historyGoals: stale ? { ...snapshot.historyGoals, [snapshot.dateKey]: snapshot.goal } : snapshot.historyGoals,
     goal: snapshot.goal,
+    streakInfo: snapshot.streakInfo,
   };
   const goalMet = stepsToday >= snapshot.goal;
   const { h, m } = settings.time;
@@ -218,7 +219,7 @@ export const DEFAULT_NOTIFY: NotifySettings = {
  * notified for this balance", so it plans none, whatever the balance grew to.
  */
 export function reminderSnapshot(
-  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'goal' | 'balance'> & {
+  s: Pick<GameData, 'dateKey' | 'stepsToday' | 'history' | 'historyGoals' | 'streakInfo' | 'goal' | 'balance'> & {
     packReadyNotified: boolean;
   },
 ): ReminderSnapshot {
@@ -227,6 +228,7 @@ export function reminderSnapshot(
     stepsToday: s.stepsToday,
     history: s.history,
     historyGoals: s.historyGoals,
+    streakInfo: s.streakInfo,
     goal: s.goal,
     balance: s.balance,
     packReadyNotifiedFor: s.packReadyNotified ? s.balance : null,

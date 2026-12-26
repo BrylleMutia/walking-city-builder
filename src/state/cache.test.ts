@@ -276,7 +276,7 @@ describe('migrateCache', () => {
       cityTiles: { [HARBOR]: [{ itemId: 'bakery', x: 0, y: 0 }] },
     };
     const out = migrateCache(v13, 13, TODAY);
-    expect(CACHE_VERSION).toBe(16);
+    expect(CACHE_VERSION).toBe(17);
     expect(out.cities.map((c) => [c.bounds, c.expansions])).toEqual([
       [{ x: 0, y: 0, w: 16, h: 16 }, 0],
       [{ x: 0, y: 0, w: 16, h: 16 }, 0],
@@ -292,6 +292,27 @@ describe('migrateCache', () => {
     expect(out).not.toHaveProperty('cloud');
     expect(out).not.toHaveProperty('hydrated');
     expect(CACHE_VERSION).toBeGreaterThan(0);
+  });
+
+  it('starts a v16 cache without a streak card for a day that already had its goal card (#324)', () => {
+    const v16 = { ...initialData(TODAY), goalCelebratedDay: TODAY, streakInfo: undefined, streakSeen: undefined };
+    expect(migrateCache(v16, 16, TODAY)).toMatchObject({ streakInfo: null, streakSeen: [], streakShownDay: TODAY });
+  });
+
+  it('keeps the streak, and drops what isn’t a reward', () => {
+    const reward = { days: 5, day: '2026-11-15', wood: 50 };
+    const s = {
+      ...initialData(TODAY),
+      streakInfo: { days: 6, lastDay: '2026-11-16', rewards: [reward, { days: 'x' }, null] },
+      streakSeen: ['2026-11-15:5', 4],
+      streakShownDay: 'soon',
+    };
+    expect(sanitizeCache(s, TODAY)).toMatchObject({
+      streakInfo: { days: 6, lastDay: '2026-11-16', rewards: [reward] },
+      streakSeen: ['2026-11-15:5'],
+      streakShownDay: null,
+    });
+    expect(sanitizeCache({ ...s, streakInfo: 'broken' }, TODAY).streakInfo).toBeNull();
   });
 
   it("doesn't know whose data a v15 cache is, and keeps all of it (#216)", () => {

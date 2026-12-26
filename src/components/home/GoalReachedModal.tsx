@@ -18,14 +18,13 @@ import { useShallow } from 'zustand/react/shallow';
 import { pickCheer } from '../../data/cheers';
 import { haptic } from '../../lib/haptics';
 import { sound } from '../../lib/sound';
-import { goalCelebrationDue, streak, streakLine } from '../../state/gameLogic';
+import { goalCelebrationDue } from '../../state/gameLogic';
 import { useGameStore } from '../../state/useGameStore';
 import { REDUCE_MOTION, SPRING } from '../../theme/motion';
 import { colors } from '../../theme/tokens';
 import { ChipBurst, type ChipPiece } from '../effects/ChipBurst';
 import { AppText } from '../ui/AppText';
 import { CardForest, REWARD_CARD } from '../ui/CardForest';
-import { Feather } from '../ui/icons';
 import { Card, PillButton, formatNumber } from '../ui/kit';
 import { GoalRing } from './GoalRing';
 
@@ -60,7 +59,7 @@ const PIECES: readonly ChipPiece[] = [
 /**
  * "Daily goal reached!": plays once per day, the first time today's steps
  * reach the goal while the app is open (or on the first open after). Waits
- * for the Wood popup, so two celebrations never stack.
+ * for the Wood popup, so two celebrations never stack; the streak card follows.
  */
 export function GoalReachedModal() {
   const { due, haulUp, markGoalCelebrated } = useGameStore(
@@ -86,10 +85,7 @@ export function GoalReachedModal() {
 
 function GoalCard({ scrim, onClose }: { scrim: SharedValue<number>; onClose: () => void }) {
   // Frozen when it opens, like the Wood popup: the numbers don't tick under the player's eyes.
-  const [shown] = React.useState(() => {
-    const s = useGameStore.getState();
-    return { steps: s.stepsToday, streak: streak(s, new Date()) };
-  });
+  const [steps] = React.useState(() => useGameStore.getState().stepsToday);
   const [cheer] = React.useState(() => pickCheer());
   const reduceMotion = useReducedMotion();
   const closing = useRef(false);
@@ -206,21 +202,13 @@ function GoalCard({ scrim, onClose }: { scrim: SharedValue<number>; onClose: () 
           </AppText>
           <AppText tone="soft" className="text-base text-center mt-1" accessible>
             <AppText weight="strong" className="text-base">
-              {formatNumber(shown.steps)} steps
+              {formatNumber(steps)} steps
             </AppText>{' '}
             today.
           </AppText>
           <AppText tone="soft" className="text-sm text-center mt-4" accessible>
             The beavers got enough wood for building!
           </AppText>
-          {shown.streak > 0 && (
-            <View className="flex-row items-center mt-4 bg-accent-soft rounded-chip px-4 py-2" accessible>
-              <Feather name="zap" size={16} color={colors.accent.DEFAULT} />
-              <AppText weight="strong" className="text-sm ml-2 shrink">
-                {streakLine(shown.streak)}
-              </AppText>
-            </View>
-          )}
         </ScrollView>
 
         <PillButton label={cheer} onPress={close} testID="goal-reached-close" style={{ alignSelf: 'stretch', marginTop: 20 }} />

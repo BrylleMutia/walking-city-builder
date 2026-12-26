@@ -1084,6 +1084,61 @@ describe('avatar', () => {
   });
 });
 
+describe('streak rewards', () => {
+  const today = dayKey();
+  const reward = { days: 5, day: today, wood: 50 };
+  const paid = { days: 5, last_day: today, rewards: [reward] };
+  const answer = { day: today, steps: 9000, credited: 0, wood: 0, balance: 350 };
+
+  it('takes the streak from a step sync; its Wood stays out of the haul', async () => {
+    useGameStore.setState({ stepsToday: 9000 });
+    mocked.syncSteps.mockResolvedValue({ ...answer, streak: paid });
+    await useGameStore.getState().connect();
+    const s = useGameStore.getState();
+    expect(s.streakInfo).toEqual({ days: 5, lastDay: today, rewards: [reward] });
+    expect(s.haul.wood).toBe(0);
+    // Paid on this phone, so its card still has to show it.
+    expect(s.streakSeen).toEqual([]);
+  });
+
+  it('counts rewards as shown when the account is new to this phone', async () => {
+    mocked.fetchState.mockResolvedValue({ ...(await mocked.fetchState(null)), streak: paid });
+    await useGameStore.getState().connect();
+    expect(useGameStore.getState()).toMatchObject({ streakInfo: { days: 5 }, streakSeen: [`${today}:5`] });
+  });
+
+  it('remembers what the card showed, and the day only when it was today’s card', () => {
+    const { markStreakShown } = useGameStore.getState();
+    markStreakShown({ day: today, walked: false, keys: ['a'] });
+    expect(useGameStore.getState()).toMatchObject({ streakSeen: ['a'], streakShownDay: null });
+    markStreakShown({ day: today, walked: true, keys: ['b'] });
+    expect(useGameStore.getState()).toMatchObject({ streakSeen: ['a', 'b'], streakShownDay: today });
+    // The Wood leaving and the card closing both report it.
+    markStreakShown({ day: today, walked: true, keys: ['b'] });
+    expect(useGameStore.getState().streakSeen).toEqual(['a', 'b']);
+  });
+
+  it('sends today’s steps again after a lowered goal, which may complete a streak', async () => {
+    await useGameStore.getState().connect();
+    mocked.syncSteps.mockClear();
+    jest.useFakeTimers();
+    try {
+      useGameStore.setState({ stepsToday: 4000 });
+      useGameStore.getState().setGoal(3000);
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(mocked.syncSteps).toHaveBeenCalledWith(today, 4000);
+      expect(mocked.updateProfile.mock.invocationCallOrder[0]).toBeLessThan(mocked.syncSteps.mock.invocationCallOrder[0]);
+      // Still short of the goal: nothing to pay.
+      mocked.syncSteps.mockClear();
+      useGameStore.getState().setGoal(8000);
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(mocked.syncSteps).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
 describe('wood haul popup', () => {
   const walked = (steps: number, wood: number, balance: number) => {
     useGameStore.setState({ stepsToday: steps });

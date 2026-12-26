@@ -16,7 +16,7 @@ appId: host.exp.exponent
 - runFlow:
     when:
       visible:
-        id: "tab-index|wood-haul-close|goal-reached"
+        id: "tab-index|wood-haul-close|goal-reached|streak-close"
     commands:
       - evalScript: ${output.openAppWarm = true}
 
@@ -53,11 +53,11 @@ appId: host.exp.exponent
             visible:
               id: opening-start
           file: finish-onboarding.yaml
-      # The app's tabs, or the Wood / goal popup: while a Modal is up, the screen
+      # The app's tabs, or the Wood / goal / streak popup: while a Modal is up, the screen
       # under it is hidden from the accessibility tree, so the tabs can't be seen then.
       - extendedWaitUntil:
           visible:
-            id: "tab-index|wood-haul-close|goal-reached"
+            id: "tab-index|wood-haul-close|goal-reached|streak-close"
           timeout: 30000
       - waitForAnimationToEnd:
           timeout: 3000

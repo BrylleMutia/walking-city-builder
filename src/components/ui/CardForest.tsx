@@ -7,7 +7,7 @@ import { colors } from '../../theme/tokens';
 import { CanvasRecorded, useCanvasReady } from '../effects/useCanvasReady';
 import { PineBackdrop, pineRows } from './PineScene';
 
-/** The box a walking reward (the Wood popup, the daily goal) lays its card out in, in dp. */
+/** The box a walking reward (the Wood popup, the daily goal, the streak) lays its card out in, in dp. */
 export const REWARD_CARD = {
   maxWidth: 360,
   /** Room beside the card on a narrow phone. The same as `px-6`: NativeWind's rem is 14, not 16. */

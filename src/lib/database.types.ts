@@ -48,9 +48,9 @@ export type Database = {
         ]
       }
       game_config: {
-        Row: { cards_per_pack: number; city_price_step: number; epic_floor: number; expand_lots: number; expand_price_step: number; foil_chance: number; foil_set_wood: number; grid_size: number; id: boolean; max_cities: number; max_city_size: number; max_daily_steps: number; pity_hard: number; pity_soft_start: number; pity_soft_step: number; starting_balance: number; wood_drop_chance: number }
-        Insert: { cards_per_pack?: number; city_price_step?: number; epic_floor?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; foil_set_wood?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; pity_hard?: number; pity_soft_start?: number; pity_soft_step?: number; starting_balance?: number; wood_drop_chance?: number }
-        Update: { cards_per_pack?: number; city_price_step?: number; epic_floor?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; foil_set_wood?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; pity_hard?: number; pity_soft_start?: number; pity_soft_step?: number; starting_balance?: number; wood_drop_chance?: number }
+        Row: { cards_per_pack: number; city_price_step: number; epic_floor: number; expand_lots: number; expand_price_step: number; foil_chance: number; foil_set_wood: number; grid_size: number; id: boolean; max_cities: number; max_city_size: number; max_daily_steps: number; pity_hard: number; pity_soft_start: number; pity_soft_step: number; starting_balance: number; streak_every: number; streak_wood: number; streak_wood_step: number; wood_drop_chance: number }
+        Insert: { cards_per_pack?: number; city_price_step?: number; epic_floor?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; foil_set_wood?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; pity_hard?: number; pity_soft_start?: number; pity_soft_step?: number; starting_balance?: number; streak_every?: number; streak_wood?: number; streak_wood_step?: number; wood_drop_chance?: number }
+        Update: { cards_per_pack?: number; city_price_step?: number; epic_floor?: number; expand_lots?: number; expand_price_step?: number; foil_chance?: number; foil_set_wood?: number; grid_size?: number; id?: boolean; max_cities?: number; max_city_size?: number; max_daily_steps?: number; pity_hard?: number; pity_soft_start?: number; pity_soft_step?: number; starting_balance?: number; streak_every?: number; streak_wood?: number; streak_wood_step?: number; wood_drop_chance?: number }
         Relationships: []
       }
       inventory: {
@@ -118,6 +118,14 @@ export type Database = {
         Update: { foil_wood?: number; id?: string; recycle_wood?: number; tier?: number; weight?: number }
         Relationships: []
       }
+      streak_rewards: {
+        Row: { created_at: string; day: string; days: number; user_id: string; wood: number }
+        Insert: { created_at?: string; day: string; days: number; user_id: string; wood: number }
+        Update: { created_at?: string; day?: string; days?: number; user_id?: string; wood?: number }
+        Relationships: [
+          { foreignKeyName: "streak_rewards_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
@@ -138,6 +146,7 @@ export type Database = {
       get_my_pulls: { Args: { p_limit?: number; p_offset?: number; p_set_id?: string }; Returns: Json }
       get_my_state: { Args: { p_city_id?: string; p_since?: string }; Returns: Json }
       get_my_stats: { Args: never; Returns: Json }
+      get_my_streak: { Args: never; Returns: Json }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: number }
       // The overloads without p_city_id act on the first city (apps from before multi_city).
       move_item:

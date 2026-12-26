@@ -13,6 +13,7 @@ import {
 } from '../state/gameLogic';
 import type { useGameStore } from '../state/useGameStore';
 import { accountKind } from './accountKind';
+import { streakCard } from './streakRewards';
 
 /**
  * Gets an e2e test player ready in one step, for the dev-only `dev/setup` screen (#247).
@@ -92,6 +93,11 @@ export interface SetupStore {
     | 'stepsToday'
     | 'goal'
     | 'goalCelebratedDay'
+    | 'history'
+    | 'historyGoals'
+    | 'streakInfo'
+    | 'streakSeen'
+    | 'streakShownDay'
     | 'collection'
     | 'city'
     | 'cities'
@@ -106,6 +112,7 @@ export interface SetupStore {
     | 'placeItem'
     | 'dismissHaul'
     | 'markGoalCelebrated'
+    | 'markStreakShown'
   >;
   clearPack: () => void;
   wait: (ms: number) => Promise<void>;
@@ -155,6 +162,8 @@ export async function runSetup(
   const closePopups = () => {
     get().dismissHaul();
     if (goalCelebrationDue(get(), get().goalCelebratedDay)) get().markGoalCelebrated();
+    const card = streakCard(get());
+    if (card) get().markStreakShown(card);
   };
 
   const ensureWood = async (target: number) => {

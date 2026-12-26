@@ -41,7 +41,6 @@ import {
   spend,
   stepsForWood,
   streak,
-  streakLine,
   uniqueOwned,
   spareCards,
   spareTotal,
@@ -168,11 +167,30 @@ describe('steps', () => {
     expect(streak(rollDay(s, '2026-11-18'), new Date(2026, 10, 18))).toBe(0);
   });
 
-  it('says what tomorrow brings for the streak', () => {
-    expect(streakLine(1)).toBe('Day 1 of a new streak. Reach tomorrow’s goal to make it 2.');
-    expect(streakLine(2)).toBe('Day 2 in a row. Reach tomorrow’s goal to make it 3.');
-    expect(streakLine(5)).toBe('Day 5 in a row. Reach tomorrow’s goal to make it 6.');
-    expect(streakLine(999)).toBe('Day 999 in a row. Reach tomorrow’s goal to make it 1,000.');
+  it('takes the days the phone no longer holds from the server', () => {
+    const today = new Date(2026, 10, 16);
+    const at = (steps: number, lastDay: string, days = 40) =>
+      streak({ ...initialData('2026-11-16'), goal: 6000, stepsToday: steps, streakInfo: { days, lastDay, rewards: [] } }, today);
+    // The server counted up to yesterday: today joins once it reaches the goal here.
+    expect(at(500, '2026-11-15')).toBe(40);
+    expect(at(6000, '2026-11-15')).toBe(41);
+    // It has counted today already.
+    expect(at(6000, '2026-11-16')).toBe(40);
+    // The goal was raised since, so today is open again.
+    expect(at(500, '2026-11-16')).toBe(39);
+    // Over: the last day was before yesterday.
+    expect(at(6000, '2026-11-14')).toBe(1);
+  });
+
+  it('keeps the phone’s own count when the server is behind', () => {
+    const s = {
+      ...initialData('2026-11-16'),
+      goal: 1000,
+      stepsToday: 1000,
+      history: { '2026-11-15': 1000, '2026-11-14': 1000 },
+      streakInfo: { days: 1, lastDay: '2026-11-15', rewards: [] },
+    };
+    expect(streak(s, new Date(2026, 10, 16))).toBe(3);
   });
 
   it('summarises a week against each day\'s goal', () => {

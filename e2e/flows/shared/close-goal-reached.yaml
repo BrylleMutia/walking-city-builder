@@ -1,5 +1,6 @@
 # Closes the "Daily goal reached!" popup if it came up (it shows once per day,
-# the first time today's steps pass the goal), so the next taps reach the screen.
+# the first time today's steps pass the goal), and the streak card that follows
+# it, so the next taps reach the screen.
 appId: host.exp.exponent
 ---
 - runFlow:
@@ -14,4 +15,24 @@ appId: host.exp.exponent
       - extendedWaitUntil:
           notVisible:
             id: goal-reached
+          timeout: 5000
+      # Opens once its forest has drawn. A streak of 5, 10, ... days waits for
+      # the server first, so it isn't certain to come.
+      - extendedWaitUntil:
+          visible:
+            id: streak-close
+          timeout: 4000
+          optional: true
+- runFlow:
+    when:
+      visible:
+        id: streak-close
+    commands:
+      - takeScreenshot: streak-card
+      - tapOn:
+          id: streak-close
+          retryTapIfNoChange: false
+      - extendedWaitUntil:
+          notVisible:
+            id: streak-close
           timeout: 5000

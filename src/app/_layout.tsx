@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { GoalReachedModal } from '../components/home/GoalReachedModal';
+import { StreakModal } from '../components/home/StreakModal';
 import { Toaster } from '../components/ui/Toaster';
 import { WoodHaulModal } from '../components/wood/WoodHaulModal';
 import { useGameStore } from '../state/useGameStore';
@@ -137,6 +138,8 @@ export default function RootLayout() {
       {onboarded && <WoodHaulModal />}
       {/* "Daily goal reached!": once per day, after the Wood popup if both are due. */}
       {onboarded && <GoalReachedModal />}
+      {/* The streak and its Wood rewards: after the goal card, or once a reward was paid. */}
+      {onboarded && <StreakModal />}
       {/* Global toasts, above every screen of the stack. */}
       <Toaster />
     </GestureHandlerRootView>

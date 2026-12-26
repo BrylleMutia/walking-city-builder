@@ -44,6 +44,7 @@ export default function ProfileScreen() {
       stepsToday: st.stepsToday,
       history: st.history,
       historyGoals: st.historyGoals,
+      streakInfo: st.streakInfo,
       lifetimeSteps: st.lifetimeSteps,
       goal: st.goal,
       collection: st.collection,

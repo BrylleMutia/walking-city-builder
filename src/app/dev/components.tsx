@@ -1,11 +1,12 @@
 import { Canvas } from '@shopify/react-native-skia';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { CityMap } from '../../components/city/CityMap';
 import { FoilSetCard } from '../../components/foil/FoilSetCard';
 import { FoilSetUnlockedModal } from '../../components/foil/FoilSetUnlockedModal';
+import { StreakPopup } from '../../components/home/StreakModal';
 import { ItemArt } from '../../components/items/ItemArt';
 import { PityMeter } from '../../components/pity/PityMeter';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
@@ -22,7 +23,8 @@ import { footprintLabel } from '../../data/items';
 import { FOIL_SET_WOOD } from '../../data/rarity';
 import { PLAYABLE_SETS } from '../../data/sets';
 import type { CardSet } from '../../data/sets/types';
-import type { GameData, Placed } from '../../state/gameLogic';
+import { STREAK, makeStreakCard, stopWood } from '../../logic/streakRewards';
+import { dayKey, type GameData, type Placed } from '../../state/gameLogic';
 import { colors } from '../../theme/tokens';
 
 /** The Legendary meter's states, drawn from fixed counts so none of them needs real packs. */
@@ -54,6 +56,8 @@ const FOIL_CARDS: { key: string; collection: GameData['collection'] }[] = [
   { key: 'nearly', collection: withFoils(12) },
   { key: 'earned', collection: { ...withFoils(13), [FOIL_SET.reward.id]: { count: 1, foil: 0 } } },
 ];
+/** The first day, a normal one, a reward, a full trail and the next trail. */
+const STREAK_DAYS = [1, 6, 10, 15, 16];
 const ignore = () => {};
 
 /** Testing gallery for the shared UI components (reached from Profile → Testing). */
@@ -230,6 +234,11 @@ export default function ComponentGallery() {
       </Card>
 
       <View className="mt-7">
+        <SectionHeader title="Streak card" />
+      </View>
+      <StreakCards />
+
+      <View className="mt-7">
         <SectionHeader title="Sign-up mockups" />
       </View>
       <Card className="p-4 flex-row flex-wrap" style={{ gap: 8 }}>
@@ -274,6 +283,27 @@ function FoilUnlocks() {
         onPlace={close}
         onClose={close}
       />
+    </>
+  );
+}
+
+/** Opens the streak card as it looks on a given day, without walking for days. */
+function StreakCards() {
+  const [days, setDays] = useState<number | null>(null);
+  const shown = useMemo(() => {
+    if (days === null) return null;
+    const day = dayKey();
+    const rewards = days % STREAK.every === 0 ? [{ days, day, wood: stopWood(days) }] : [];
+    return { card: makeStreakCard({ day, days, walked: true, rewards }), balance: 1240 };
+  }, [days]);
+  return (
+    <>
+      <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+        {STREAK_DAYS.map((d) => (
+          <Chip key={d} label={`Day ${d}`} onPress={() => setDays(d)} testID={`gallery-streak-${d}`} />
+        ))}
+      </View>
+      <StreakPopup shown={shown} onClose={() => setDays(null)} />
     </>
   );
 }

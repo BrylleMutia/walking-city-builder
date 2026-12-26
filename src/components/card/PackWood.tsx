@@ -22,6 +22,7 @@ import { colors } from '../../theme/tokens';
 import { ChipBurst, type ChipPiece } from '../effects/ChipBurst';
 import { WoodFlight, type Flight } from '../effects/WoodFlight';
 import { WoodPill } from '../ui/kit';
+import type { WalletLook } from '../ui/WalletSpot';
 
 /** One foil's Wood on its way to the pill. A new object per payout. */
 export interface Payout {
@@ -76,7 +77,9 @@ export const PackWood = memo(function PackWood({
   origin,
   width,
   height,
-}: {
+  compact = true,
+  canBuy,
+}: WalletLook & {
   /** The number without what `payout` is still paying. */
   balance: number;
   /**
@@ -227,7 +230,8 @@ export const PackWood = memo(function PackWood({
         <WoodPill
           balance={balance + arrived}
           prefix={prize ? '+' : undefined}
-          compact
+          compact={compact}
+          canBuy={canBuy}
           rollMs={payout && !reduceMotion ? ROLL_MS : undefined}
         />
       </Animated.View>

@@ -21,6 +21,7 @@ import {
 import { pityBySet } from '../logic/pity';
 import { DEFAULT_NOTIFY, REMINDER_PRESETS, type NotifySettings, type ReminderPreset } from '../logic/reminders';
 import { sanitizePushSent, type PushSent } from '../logic/push';
+import { sanitizeStreakInfo } from '../logic/streakRewards';
 import { sanitizeIds, sanitizeNotices, type Notice } from './notifications';
 import { sanitizePlayerStats, type PlayerStats } from './statsState';
 
@@ -33,7 +34,7 @@ import { sanitizePlayerStats, type PlayerStats } from './statsState';
  * step for the old version in `migrateCache` (renames, unit changes, …) before
  * the final sanitize pass.
  */
-export const CACHE_VERSION = 16;
+export const CACHE_VERSION = 17;
 
 /** Everything the store writes to disk. */
 export interface CachedData extends GameData {
@@ -214,6 +215,9 @@ export function sanitizeCache(raw: unknown, today?: string): CachedData {
     history,
     historyGoals,
     lifetimeSteps: count(r.lifetimeSteps, d.lifetimeSteps),
+    streakInfo: sanitizeStreakInfo(r.streakInfo),
+    streakSeen: Array.isArray(r.streakSeen) ? r.streakSeen.filter((k): k is string => typeof k === 'string') : [],
+    streakShownDay: isDay(r.streakShownDay) ? r.streakShownDay : null,
     balance: count(r.balance, d.balance),
     goal: count(r.goal, d.goal),
     displayName: name(r.displayName, d.displayName),
@@ -261,6 +265,9 @@ export function toCache(s: CachedData): CachedData {
     history: s.history,
     historyGoals: s.historyGoals,
     lifetimeSteps: s.lifetimeSteps,
+    streakInfo: s.streakInfo,
+    streakSeen: s.streakSeen,
+    streakShownDay: s.streakShownDay,
     balance: s.balance,
     goal: s.goal,
     displayName: s.displayName,
@@ -341,6 +348,10 @@ export function toCache(s: CachedData): CachedData {
  * - 16: whose data this is (#216): adds `accountId`, null for older caches, so
  *   the next connect takes the login it finds and the progress stays. Sanitize
  *   fills it in.
+ * - 17: streak rewards (server migration `streak_rewards`, #324): adds
+ *   `streakInfo` (null until the next sync), `streakSeen` (empty) and
+ *   `streakShownDay`, which takes `goalCelebratedDay`: that day's goal card
+ *   already said the streak.
  *   Current shape, `CachedData`.
  */
 export function migrateCache(persisted: unknown, fromVersion: number, today?: string): CachedData {
@@ -363,6 +374,7 @@ export function migrateCache(persisted: unknown, fromVersion: number, today?: st
   }
   // Older caches have no meter: start every set at zero until the next sync.
   if (fromVersion < 15 && isObj(data)) data = { ...data, pity: {} };
+  if (fromVersion < 17 && isObj(data)) data = { ...data, streakShownDay: data.goalCelebratedDay };
   // Future shape changes: transform `data` here, oldest version first.
   return sanitizeCache(data, today);
 }

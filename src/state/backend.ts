@@ -301,7 +301,9 @@ export async function getMyPulls({ setId, page }: { setId?: string | null; page:
 }
 
 export function syncSteps(day: string, steps: number) {
-  return rpc<{ day: string; steps: number; credited: number; wood: number; balance: number }>(
+  // `balance` includes streak rewards, `wood` only what the steps dropped. `streak` came with
+  // `streak_rewards`: read it through toStreakInfo.
+  return rpc<{ day: string; steps: number; credited: number; wood: number; balance: number; streak?: unknown }>(
     supabase.rpc('sync_steps', { p_day: day, p_steps: Math.max(0, Math.floor(steps)) }),
   );
 }

@@ -46,6 +46,7 @@ export default function StatsScreen() {
       stepsToday: st.stepsToday,
       history: st.history,
       historyGoals: st.historyGoals,
+      streakInfo: st.streakInfo,
       goal: st.goal,
       lifetimeSteps: st.lifetimeSteps,
       collection: st.collection,

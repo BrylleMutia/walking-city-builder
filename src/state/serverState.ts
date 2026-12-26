@@ -4,6 +4,7 @@ import type { Rarity } from '../data/rarity';
 import type { ItemId } from '../data/sets/types';
 import type { PackCard } from '../logic/openPack';
 import { cleanPity, pityBySet, type Pity, type PityBySet, type PityGuarantee } from '../logic/pity';
+import { adoptStreak, rewardKey, toStreakInfo } from '../logic/streakRewards';
 import { boundsFrom, sameBounds, type CitySummary, type FoilPayout, type GameData, type Owned, type Placed } from './gameLogic';
 import type { ServerNotice } from './notifications';
 
@@ -33,6 +34,8 @@ export interface ServerState {
   placed?: Record<string, number>;
   /** Newest 50, newest first. Servers from before the `notifications` migration don't send it. */
   notifications?: ServerNotice[];
+  /** Read through `toStreakInfo`. Servers from before `streak_rewards` don't send it. */
+  streak?: unknown;
   /** Legendary meter per active set. Servers from before `pack_pity` don't send it. */
   pity?: Record<string, ServerPity>;
 }
@@ -133,6 +136,10 @@ export function applyServerState<T extends GameData>(
     }
   }
 
+  const streakInfo = toStreakInfo(server.streak);
+  // The first this phone hears of the account's streak: its rewards were shown on another one.
+  const streakSeen = streakInfo && !s.streakInfo ? streakInfo.rewards.map(rewardKey) : s.streakSeen;
+
   const p = server.profile;
   const serverToday = server.steps[today] ?? 0;
   const unsynced = keepUnsyncedSteps && s.dateKey === today ? Math.max(0, s.stepsToday - serverToday) : 0;
@@ -142,6 +149,7 @@ export function applyServerState<T extends GameData>(
     stepsToday: serverToday + unsynced,
     history,
     historyGoals,
+    ...adoptStreak({ streakInfo: s.streakInfo, streakSeen }, streakInfo),
     collection,
     city,
     // An older server sends no meter: keep the cached one.

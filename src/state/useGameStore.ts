@@ -15,6 +15,7 @@ import type { PackCard } from '../logic/openPack';
 import { packPity, pityOf } from '../logic/pity';
 import { pushPending, pushStep, type PushSent } from '../logic/push';
 import { DEFAULT_NOTIFY, type NotifySettings } from '../logic/reminders';
+import { adoptStreak, toStreakInfo, type StreakCard } from '../logic/streakRewards';
 import * as api from './backend';
 import { BackendError, type BackendReason } from './backend';
 import { CACHE_VERSION, migrateCache, sanitizeCache, toCache } from './cache';
@@ -259,6 +260,8 @@ interface GameStore extends G.GameData, Settings {
   dismissHaul: () => void;
   /** The "daily goal reached" moment played today. */
   markGoalCelebrated: () => void;
+  /** The streak card was seen, with the rewards on it. */
+  markStreakShown: (card: Pick<StreakCard, 'day' | 'walked' | 'keys'>) => void;
   /** The first-visit City hint was acted on or closed. */
   markCityHintSeen: () => void;
   /** Changes reminder settings and plans the reminders again. */
@@ -455,6 +458,8 @@ export const useGameStore = create<GameStore>()(
           if (now.goal === goal && now.displayName === displayName && now.avatarId === avatarId) {
             set({ profilePending: false });
           }
+          // A lowered goal can complete a streak, and the server only pays on a step sync.
+          if (now.stepsToday >= goal) scheduleStepSync();
         } catch (e) {
           if (e instanceof BackendError && e.reason === 'offline') set({ cloud: 'offline' });
           // Refused for another reason: stop retrying, the server's profile wins.
@@ -630,7 +635,11 @@ export const useGameStore = create<GameStore>()(
       /** One day's total to the server; whatever it credits joins the haul. */
       const syncDayTotal = async (day: string, steps: number) => {
         const res = await api.syncSteps(day, steps);
-        set((cur) => ({ balance: res.balance, haul: G.addToHaul(cur.haul, res.credited, res.wood) }));
+        set((cur) => ({
+          balance: res.balance,
+          haul: G.addToHaul(cur.haul, res.credited, res.wood),
+          ...adoptStreak(cur, toStreakInfo(res.streak)),
+        }));
       };
 
       const flushSteps = async () => {
@@ -956,8 +965,8 @@ export const useGameStore = create<GameStore>()(
           if (get().cloud !== 'online') await get().connect();
           // Connecting found the account or its login gone and started over: signed out already.
           if (account !== accountGen) return 'ok';
-          await flushPendingSteps();
           if (get().profilePending) await pushProfile();
+          await flushPendingSteps();
           await pushReads();
           if (hasUnsynced()) return 'unsynced';
           await quietSync();
@@ -1276,6 +1285,12 @@ export const useGameStore = create<GameStore>()(
 
         dismissHaul: () => set({ haul: G.EMPTY_HAUL, showHaul: false }),
         markGoalCelebrated: () => set((cur) => ({ goalCelebratedDay: cur.dateKey })),
+        markStreakShown: (card) =>
+          set((cur) => ({
+            // Called when the Wood leaves and again when the card closes.
+            streakSeen: [...new Set([...cur.streakSeen, ...card.keys])],
+            streakShownDay: card.walked ? card.day : cur.streakShownDay,
+          })),
         markCityHintSeen: () => set({ cityHintSeen: true }),
 
         setNotify: (patch) => {

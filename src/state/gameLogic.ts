@@ -4,6 +4,7 @@ import { RECYCLE_WOOD } from '../data/rarity';
 import { cheapestListing } from '../data/sets';
 import type { CardSet, ItemDef, ItemId } from '../data/sets/types';
 import type { PackPity, PityBySet } from '../logic/pity';
+import type { StreakInfo } from '../logic/streakRewards';
 
 /** Pure game rules. No React, no storage: easy to test and to reason about. */
 
@@ -56,6 +57,12 @@ export interface GameData {
    */
   historyGoals: Record<string, number>;
   lifetimeSteps: number;
+  /** The streak as the server counts it (the phone only holds 30 days); null until it says so. */
+  streakInfo: StreakInfo | null;
+  /** Streak rewards the streak card has shown (`rewardKey`). */
+  streakSeen: string[];
+  /** Day the streak card last showed for, so it comes once a day. */
+  streakShownDay: string | null;
   /**
    * Spendable Wood. Only the server changes it: each synced step has a chance
    * to drop one (`sync_steps`), packs cost some.
@@ -134,6 +141,9 @@ export function initialData(today: string = dayKey()): GameData {
     history: {},
     historyGoals: {},
     lifetimeSteps: 0,
+    streakInfo: null,
+    streakSeen: [],
+    streakShownDay: null,
     balance: STARTING_WOOD,
     goal: DEFAULT_GOAL,
     displayName: DEFAULT_NAME,
@@ -768,27 +778,19 @@ export function weekSummary(week: Pick<DayStat, 'steps' | 'goal'>[]): WeekSummar
  * counts once it's reached; until then it doesn't break yesterday's run.
  * Each day is judged against its own goal (`goalOn`), so changing the goal never
  * ends or creates a streak after the fact.
+ *
+ * The phone holds 30 days, so a longer run up to yesterday comes from the server.
+ * Today is always judged here: its latest steps and goal may not have been sent yet.
  */
-export function streak(s: DayData, today: Date): number {
-  let n = 0;
-  for (let i = 0; i < 366; i++) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-    const key = dayKey(d);
-    const steps = key === s.dateKey ? s.stepsToday : (s.history[key] ?? 0);
-    if (steps >= goalOn(s, key)) n++;
-    else if (i > 0) break;
-  }
-  return n;
-}
-
-/**
- * The goal card's streak line, on a day that reached its goal (`days` ≥ 1): today counts,
- * and what tomorrow brings. It names the goal, because walking alone doesn't grow a streak.
- */
-export function streakLine(days: number): string {
-  const n = (d: number) => d.toLocaleString('en-US');
-  const today = days === 1 ? 'Day 1 of a new streak.' : `Day ${n(days)} in a row.`;
-  return `${today} Reach tomorrow’s goal to make it ${n(days + 1)}.`;
+export function streak(s: DayData & Pick<GameData, 'streakInfo'>, today: Date): number {
+  const keyOf = (ago: number) => dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - ago));
+  const reached = (key: string) => (key === s.dateKey ? s.stepsToday : (s.history[key] ?? 0)) >= goalOn(s, key);
+  let before = 0;
+  while (before < 366 && reached(keyOf(before + 1))) before++;
+  const info = s.streakInfo;
+  if (info?.lastDay === keyOf(0)) before = Math.max(before, info.days - 1);
+  else if (info?.lastDay === keyOf(1)) before = Math.max(before, info.days);
+  return before + (reached(keyOf(0)) ? 1 : 0);
 }
 
 /** Different items owned, out of what packs hold: foil rewards don't count ("39/39 collected", never 40). */

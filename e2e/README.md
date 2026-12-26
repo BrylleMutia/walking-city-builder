@@ -156,7 +156,7 @@ Tags in each flow's header group them by area: `home`, `shop`, `pack`, `city`, `
 | `setup` | `env: { RECIPE: "fresh packs=neon-harbor built=1 spares=1 wood=1100" }`: opens the dev-only setup screen (`src/app/dev/setup.tsx`) with a link; the screen gets the player ready through the store and says "Ready" once the server has confirmed it (~10 s for a reset and three packs). Leave out what the flow doesn't need: `fresh` resets, `packs` buys in the order given, the other three do nothing when already true. A failure stops the flow at once and its reason is in the report. The Wood it needs comes from steps, capped at 60,000 a day (~6,000 Wood); `fresh` starts that count again. Ends on Home. |
 | `open-set` | `env: { SET: <set id> }`: Shop → that set's page, rewinding the Booster packs row first. |
 | `buy-and-close-pack` | Buys one pack of `SET` in the Shop and closes it sealed (`09`). |
-| `close-goal-reached`, `finish-onboarding` | Close the daily-goal popup if it's up; walk through onboarding with defaults. |
+| `close-goal-reached`, `finish-onboarding` | Close the daily-goal popup and the streak card after it, if they're up; walk through onboarding with defaults. |
 
 ## Writing flows
 

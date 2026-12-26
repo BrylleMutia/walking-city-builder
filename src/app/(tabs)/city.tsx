@@ -14,6 +14,7 @@ import { AppText } from '../../components/ui/AppText';
 import { Feather, MaterialCommunityIcons } from '../../components/ui/icons';
 import { Card, Meta, WoodPill } from '../../components/ui/kit';
 import { Tap } from '../../components/ui/Tap';
+import { WalletSpot } from '../../components/ui/WalletSpot';
 import { dismissToast, toast } from '../../components/ui/toast';
 import { ALL_ITEMS, footprintLabel } from '../../data/items';
 import { RARITY_COLOR, RARITY_LABEL } from '../../data/rarity';
@@ -505,7 +506,9 @@ export default function CityScreen() {
         </View>
         {(expand || woodShown) && (
           <Animated.View entering={riseIn()} exiting={FadeOutDown.duration(150)}>
-            <WoodPill balance={balance} compact />
+            <WalletSpot compact>
+              <WoodPill balance={balance} compact />
+            </WalletSpot>
           </Animated.View>
         )}
       </View>

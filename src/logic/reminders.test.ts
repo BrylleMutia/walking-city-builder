@@ -26,6 +26,7 @@ function snap(over: Partial<ReminderSnapshot> = {}, now = NOW): ReminderSnapshot
     stepsToday: 0,
     history: {},
     historyGoals: {},
+    streakInfo: null,
     goal: 8000,
     balance: 0,
     packReadyNotifiedFor: null,
@@ -270,7 +271,7 @@ describe('daylight saving', () => {
 
 describe('store side', () => {
   it('marks a stretch as notified whatever the balance grew to', () => {
-    const base = { dateKey: '2026-12-01', stepsToday: 0, history: {}, historyGoals: {}, goal: 8000, balance: 420 };
+    const base = { dateKey: '2026-12-01', stepsToday: 0, history: {}, historyGoals: {}, streakInfo: null, goal: 8000, balance: 420 };
     expect(reminderSnapshot({ ...base, packReadyNotified: false }).packReadyNotifiedFor).toBeNull();
     const marked = reminderSnapshot({ ...base, packReadyNotified: true });
     expect(marked.packReadyNotifiedFor).toBe(420);

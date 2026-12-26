@@ -202,9 +202,10 @@ rest of the app keeps it in the distance, so it sets the place without competing
 - **Paler with distance.** `pine.near`, then `.mid`, then `.far`, then tints of `.far` until the
   trees fade into the panel's mint. `pine.front` is for onboarding only.
 - **Still.** Nothing in the forest loops or sways outside onboarding. It may move with the
-  camera, or arrive once with the screen it belongs to.
+  camera, or arrive once with the screen it belongs to. The burning logs on the streak card do move:
+  they are that card's subject, not scenery.
 - **On a card, only for walking.** The forest appears when walking is rewarded (the Wood popup, the
-  daily goal) and on Home's steps card, where today's steps grow it: ten pines wait there, pale, and one turns
+  daily goal, the streak) and on Home's steps card, where today's steps grow it: ten pines wait there, pale, and one turns
   green per tenth of the goal. It never appears on a question or a warning. "Foil set unlocked" stays plain too: trees would
   blur the mystery building's silhouette.
 - **Buttons and text stay as they are.** No green theme for controls, no leaves on cards, no

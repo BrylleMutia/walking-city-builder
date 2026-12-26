@@ -1,6 +1,7 @@
 import { PLAYABLE_SETS } from '../data/sets';
 import type { ItemId } from '../data/sets/types';
 import * as G from '../state/gameLogic';
+import { streakCard } from './streakRewards';
 import { parseRecipe, runSetup, type Recipe, type SetupStore } from './testSetup';
 
 const EMPTY: Recipe = { fresh: false, packs: [], built: false, spares: false, wood: 0 };
@@ -139,6 +140,7 @@ function fakeStore(
       popups.wood = false;
     },
     markGoalCelebrated: () => set({ goalCelebratedDay: state.dateKey }),
+    markStreakShown: (card) => set({ streakSeen: [...state.streakSeen, ...card.keys], streakShownDay: card.day }),
     ...start,
   };
   const store: SetupStore = {
@@ -149,7 +151,7 @@ function fakeStore(
     // The step sync answers while the setup waits.
     wait: async () => {
       // Still due when the app gets to render: the player would have seen a popup.
-      if (popups.wood || G.goalCelebrationDue(state, state.goalCelebratedDay)) popups.seen = true;
+      if (popups.wood || G.goalCelebrationDue(state, state.goalCelebratedDay) || streakCard(state)) popups.seen = true;
       if (unsynced && !opts.offline) sync();
       unsynced = false;
     },
